@@ -1,0 +1,132 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/joho/godotenv"
+)
+
+const (
+	DefaultSystemUserID = "00000000-0000-7000-8000-000000000001"
+)
+
+type Config struct {
+	AppPort          string
+	AppEnv           string
+	DBDSN            string
+	RedisAddr        string
+	RedisPassword    string
+	RedisDB          int
+	JWTSecret        string
+	JWTAccessTTL     time.Duration
+	JWTRefreshTTL    time.Duration
+	UploadDir        string
+	BaseURL          string
+	SystemUserID     string
+	FrontendURL      string
+	CaptchaEnabled   bool
+	CaptchaProvider  string
+	CaptchaSecretKey string
+	SMTPHost         string
+	SMTPPort         string
+	SMTPUser         string
+	SMTPPass         string
+	SMTPFrom         string
+	PaymentProvider    string
+	XenditSecretKey    string
+	XenditWebhookToken string
+}
+
+func LoadConfig() (*Config, error) {
+	// Load .env if present
+	for _, envFile := range []string{".env", "../.env", "../../.env"} {
+		if err := godotenv.Load(envFile); err == nil {
+			break
+		}
+	}
+
+	appPort := getEnv("PORT", "8080")
+	appEnv := getEnv("APP_ENV", "development")
+
+	// Database DSN
+	dbDSN := os.Getenv("DB_DSN")
+	if dbDSN == "" {
+		dbHost := getEnv("DB_HOST", "localhost")
+		dbPort := getEnv("DB_PORT", "5432")
+		dbUser := getEnv("DB_USER", "appuser")
+		dbPass := getEnv("DB_PASSWORD", "secretpassword")
+		dbName := getEnv("DB_NAME", "appdb")
+		dbSSL := getEnv("DB_SSLMODE", "disable")
+		dbDSN = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
+			dbUser, dbPass, dbHost, dbPort, dbName, dbSSL)
+	}
+
+	// Redis
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		redisHost := getEnv("REDIS_HOST", "localhost")
+		redisPort := getEnv("REDIS_PORT", "6379")
+		redisAddr = fmt.Sprintf("%s:%s", redisHost, redisPort)
+	}
+	redisPassword := getEnv("REDIS_PASSWORD", "")
+	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
+
+	jwtSecret := getEnv("JWT_SECRET", "masjidgo-secret-super-key-2026")
+	uploadDir := getEnv("UPLOAD_DIR", "./uploads")
+	baseURL := getEnv("BASE_URL", "http://localhost:8080")
+
+	systemUserID := getEnv("SYSTEM_USER_ID", DefaultSystemUserID)
+
+	frontendURL := getEnv("FRONTEND_URL", "http://localhost:3000")
+	captchaEnabledStr := getEnv("CAPTCHA_ENABLED", "false")
+	captchaEnabled := captchaEnabledStr == "true" || captchaEnabledStr == "1"
+	captchaProvider := getEnv("CAPTCHA_PROVIDER", "turnstile")
+	captchaSecretKey := getEnv("CAPTCHA_SECRET_KEY", "")
+
+	smtpHost := getEnv("SMTP_HOST", "")
+	smtpPort := getEnv("SMTP_PORT", "587")
+	smtpUser := getEnv("SMTP_USER", "")
+	smtpPass := getEnv("SMTP_PASS", "")
+	smtpFrom := getEnv("SMTP_FROM", "no-reply@masjidgo.id")
+
+	paymentProvider := getEnv("PAYMENT_PROVIDER", "mock")
+	xenditSecretKey := getEnv("XENDIT_SECRET_KEY", "")
+	xenditWebhookToken := getEnv("XENDIT_WEBHOOK_TOKEN", "")
+
+	return &Config{
+		AppPort:            appPort,
+		AppEnv:             appEnv,
+		DBDSN:              dbDSN,
+		RedisAddr:          redisAddr,
+		RedisPassword:      redisPassword,
+		RedisDB:            redisDB,
+		JWTSecret:          jwtSecret,
+		JWTAccessTTL:       15 * time.Minute,
+		JWTRefreshTTL:      30 * 24 * time.Hour,
+		UploadDir:          uploadDir,
+		BaseURL:            baseURL,
+		SystemUserID:       systemUserID,
+		FrontendURL:        frontendURL,
+		CaptchaEnabled:     captchaEnabled,
+		CaptchaProvider:    captchaProvider,
+		CaptchaSecretKey:   captchaSecretKey,
+		SMTPHost:           smtpHost,
+		SMTPPort:           smtpPort,
+		SMTPUser:           smtpUser,
+		SMTPPass:           smtpPass,
+		SMTPFrom:           smtpFrom,
+		PaymentProvider:    paymentProvider,
+		XenditSecretKey:    xenditSecretKey,
+		XenditWebhookToken: xenditWebhookToken,
+	}, nil
+}
+
+func getEnv(key, defaultVal string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return defaultVal
+}
