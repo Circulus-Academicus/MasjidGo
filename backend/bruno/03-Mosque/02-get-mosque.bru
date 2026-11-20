@@ -1,0 +1,16 @@
+meta {
+  name: Get Mosque
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: eq {{mosqueId}}
+}

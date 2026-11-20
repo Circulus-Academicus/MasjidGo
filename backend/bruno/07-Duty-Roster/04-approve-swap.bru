@@ -1,0 +1,26 @@
+meta {
+  name: Approve Duty Swap
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/duty-swaps/{{swapId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "status": "approved"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.message: isDefined
+}

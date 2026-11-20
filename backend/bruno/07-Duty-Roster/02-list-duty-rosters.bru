@@ -1,0 +1,30 @@
+meta {
+  name: List Duty Rosters
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/duty-rosters
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+vars:post-response {
+  rosterId: res.body.data[0].id
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.length > 0) {
+    bru.setEnvVar("rosterId", res.body.data[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

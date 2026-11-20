@@ -1,0 +1,28 @@
+meta {
+  name: Invite Unregistered Member (Expect 404)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/members
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "phone": "+6289999999999",
+    "member_role": "committee"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.code: eq USER_NOT_FOUND
+  res.body.error.details.invite_url: isDefined
+}

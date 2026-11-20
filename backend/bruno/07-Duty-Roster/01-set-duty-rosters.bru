@@ -1,0 +1,33 @@
+meta {
+  name: Set Duty Rosters (Takmir)
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/duty-rosters
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "rosters": [
+      {
+        "user_id": "{{jamaahId}}",
+        "duty": "imam",
+        "prayer": "subuh",
+        "duty_date": "2026-11-10"
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.message: isDefined
+}
