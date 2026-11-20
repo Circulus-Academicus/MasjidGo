@@ -1,0 +1,20 @@
+meta {
+  name: Get Verification
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/verification
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq submitted
+}

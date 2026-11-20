@@ -1,0 +1,36 @@
+meta {
+  name: Request Duty Swap (Jamaah)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/duty-rosters/{{rosterId}}/swaps
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+body:json {
+  {
+    "to_user_id": "{{takmirId}}"
+  }
+}
+
+vars:post-response {
+  swapId: res.body.data.id
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.id) {
+    bru.setEnvVar("swapId", res.body.data.id);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.status: eq pending
+}
