@@ -1,0 +1,34 @@
+meta {
+  name: Verify Email
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/verify-email
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "token": "{{verifyToken}}"
+  }
+}
+
+vars:post-response {
+  takmirToken: res.body.data.access_token
+  takmirRefreshToken: res.body.data.refresh_token
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.access_token) {
+    bru.setEnvVar("takmirToken", res.body.data.access_token);
+    bru.setEnvVar("takmirRefreshToken", res.body.data.refresh_token);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.access_token: isDefined
+}
