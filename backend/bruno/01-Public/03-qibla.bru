@@ -1,0 +1,16 @@
+meta {
+  name: Get Qibla Direction
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/qibla?lat=-6.2088&lng=106.8456
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.qibla_degree: isDefined
+}

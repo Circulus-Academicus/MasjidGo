@@ -1,0 +1,38 @@
+meta {
+  name: Login
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{takmirEmail}}",
+    "password": "secretpassword",
+    "captcha_token": "valid-captcha"
+  }
+}
+
+vars:post-response {
+  takmirRefreshToken: res.body.data.refresh_token
+  takmirToken: res.body.data.access_token
+  takmirId: res.body.data.user.id
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.refresh_token) {
+    bru.setEnvVar("takmirRefreshToken", res.body.data.refresh_token);
+    bru.setEnvVar("takmirToken", res.body.data.access_token);
+    bru.setEnvVar("takmirId", res.body.data.user.id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.access_token: isDefined
+}

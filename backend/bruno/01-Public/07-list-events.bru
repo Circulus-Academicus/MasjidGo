@@ -1,0 +1,16 @@
+meta {
+  name: List Events (Public)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/events?limit=10
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

@@ -1,0 +1,16 @@
+meta {
+  name: Get Dzikir
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/dzikir?slot=pagi
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.items: isDefined
+}
