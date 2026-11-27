@@ -1,0 +1,15 @@
+meta {
+  name: Download Ledger Template
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/ledger/template
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

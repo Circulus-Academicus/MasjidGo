@@ -1,0 +1,20 @@
+meta {
+  name: Get Financial Reports
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/reports?period=monthly&format=json
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.summary: isDefined
+}
