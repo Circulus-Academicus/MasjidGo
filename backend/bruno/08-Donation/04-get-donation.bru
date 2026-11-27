@@ -1,0 +1,20 @@
+meta {
+  name: Get Donation Detail (Logged in)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/donations/{{donationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: eq {{donationId}}
+}
