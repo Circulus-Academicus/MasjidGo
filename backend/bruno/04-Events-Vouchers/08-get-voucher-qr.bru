@@ -1,0 +1,30 @@
+meta {
+  name: Get Dynamic Voucher QR
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/vouchers/claims/{{claimId}}/qr
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+vars:post-response {
+  voucherToken: res.body.data.token
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.token) {
+    bru.setEnvVar("voucherToken", res.body.data.token);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.token: isDefined
+}
