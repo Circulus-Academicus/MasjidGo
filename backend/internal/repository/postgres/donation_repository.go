@@ -319,7 +319,7 @@ func (r *DonationRepository) ListWebhookEvents(ctx context.Context, status, prov
 	query := `
 		SELECT id, provider, event_id, payload_hash, payload, process_status, received_at
 		FROM webhook_events
-		WHERE ($1::varchar IS NULL OR process_status = $1)
+		WHERE ($1::varchar IS NULL OR process_status = $1 OR ($1 = 'success' AND process_status = 'processed'))
 		  AND ($2::varchar IS NULL OR provider = $2)
 		ORDER BY received_at DESC
 		LIMIT 100

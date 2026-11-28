@@ -42,6 +42,7 @@ type Event struct {
 	ModerationStatus ModerationStatus `json:"moderation_status"`
 	Mosque           *Mosque          `json:"mosque,omitempty"`
 	RegisteredCount  int              `json:"registered_count,omitempty"`
+	VoucherCampaign  *VoucherCampaign `json:"voucher_campaign,omitempty"`
 }
 
 type EventRegistration struct {
@@ -84,6 +85,7 @@ type EventFilter struct {
 	MosqueID         *uuid.UUID
 	Status           *EventStatus
 	ModerationStatus *ModerationStatus
+	IncludeRemoved   bool
 	Limit            int
 	Cursor           *string
 }

@@ -25,13 +25,16 @@ const (
 
 type VoucherCampaign struct {
 	ID           uuid.UUID      `json:"id"`
-	EventID      uuid.UUID      `json:"event_id"`
+	MosqueID     uuid.UUID      `json:"mosque_id"`
+	EventID      *uuid.UUID     `json:"event_id,omitempty"`
+	Title        string         `json:"title"`
 	SponsorName  *string        `json:"sponsor_name,omitempty"`
 	QuotaTotal   int            `json:"quota_total"`
 	QuotaClaimed int            `json:"quota_claimed"`
 	ClaimOpensAt time.Time      `json:"claim_opens_at"`
 	Status       CampaignStatus `json:"status"`
 	Event        *Event         `json:"event,omitempty"`
+	Mosque       *Mosque        `json:"mosque,omitempty"`
 }
 
 type VoucherClaim struct {
@@ -49,10 +52,13 @@ type VoucherClaim struct {
 
 // DTOs
 type CreateVoucherCampaignRequest struct {
+	Title        string     `json:"title" validate:"omitempty,max=200"`
+	EventID      *uuid.UUID `json:"event_id,omitempty"`
 	SponsorName  *string    `json:"sponsor_name,omitempty" validate:"omitempty,max=150"`
 	QuotaTotal   int        `json:"quota_total" validate:"min=0"`
 	Quota        int        `json:"quota,omitempty"`
 	ClaimOpensAt *time.Time `json:"claim_opens_at,omitempty"`
+	ClaimOpenAt  *time.Time `json:"claim_open_at,omitempty"`
 }
 
 type ClaimResponse struct {
@@ -65,6 +71,7 @@ type VoucherRepository interface {
 	CreateCampaign(ctx context.Context, camp *VoucherCampaign) error
 	GetCampaignByID(ctx context.Context, id uuid.UUID) (*VoucherCampaign, error)
 	GetCampaignByEventID(ctx context.Context, eventID uuid.UUID) (*VoucherCampaign, error)
+	ListCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]VoucherCampaign, error)
 	UpdateCampaignStatus(ctx context.Context, id uuid.UUID, status CampaignStatus) error
 	IncrementQuotaClaimed(ctx context.Context, id uuid.UUID) error
 

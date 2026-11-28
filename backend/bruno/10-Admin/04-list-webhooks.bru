@@ -1,0 +1,30 @@
+meta {
+  name: List Webhook Events (Admin)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/webhooks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+vars:post-response {
+  webhookId: res.body.data[0].id
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.length > 0) {
+    bru.setEnvVar("webhookId", res.body.data[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

@@ -1,18 +1,20 @@
+name: masjidgo-cek-backend
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: masjidgo_postgres
+    container_name: cek_app_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: appuser
-      POSTGRES_PASSWORD: secretpassword
-      POSTGRES_DB: appdb
+      POSTGRES_USER: ${DB_USER:-appuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secretpassword}
+      POSTGRES_DB: ${DB_NAME:-appdb}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U appuser -d appdb"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-appuser} -d ${DB_NAME:-appdb}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -21,11 +23,11 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: masjidgo_redis
+    container_name: cek_app_redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6381}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -40,23 +42,40 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: masjidgo_api
+    container_name: cek_app_backend
     restart: unless-stopped
     environment:
       PORT: "8080"
+      APP_ENV: ${APP_ENV:-development}
+      BASE_URL: ${BASE_URL:-http://localhost:8081}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_USER: appuser
-      DB_PASSWORD: secretpassword
-      DB_NAME: appdb
+      DB_USER: ${DB_USER:-appuser}
+      DB_PASSWORD: ${DB_PASSWORD:-secretpassword}
+      DB_NAME: ${DB_NAME:-appdb}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
       UPLOAD_DIR: "/var/www/uploads"
-      JWT_SECRET: "masjidgo-secret-super-key-2026"
+      JWT_SECRET: ${JWT_SECRET:-masjidgo-secret-super-key-2026}
+      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-false}
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-turnstile}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@masjidgo.id}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-xendit}
+      XENDIT_SECRET_KEY: ${XENDIT_SECRET_KEY:-}
+      XENDIT_WEBHOOK_TOKEN: ${XENDIT_WEBHOOK_TOKEN:-}
     volumes:
       - ./uploads:/var/www/uploads
     ports:
-      - "8080:8080"
+      - "${BACKEND_PORT:-8081}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,10 +86,11 @@ services:
 
 volumes:
   pgdata:
-    driver: local
+    name: masjidgo_cek_pgdata
   redisdata:
-    driver: local
+    name: masjidgo_cek_redisdata
 
 networks:
   app-net:
+    name: masjidgo_cek_net
     driver: bridge
