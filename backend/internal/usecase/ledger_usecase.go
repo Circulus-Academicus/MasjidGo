@@ -13,10 +13,15 @@ import (
 
 type LedgerUsecase struct {
 	ledgerRepo domain.LedgerRepository
+	mosqueRepo domain.MosqueRepository
 }
 
-func NewLedgerUsecase(ledgerRepo domain.LedgerRepository) *LedgerUsecase {
-	return &LedgerUsecase{ledgerRepo: ledgerRepo}
+func NewLedgerUsecase(ledgerRepo domain.LedgerRepository, mosqueRepo ...domain.MosqueRepository) *LedgerUsecase {
+	var mRepo domain.MosqueRepository
+	if len(mosqueRepo) > 0 {
+		mRepo = mosqueRepo[0]
+	}
+	return &LedgerUsecase{ledgerRepo: ledgerRepo, mosqueRepo: mRepo}
 }
 
 // ImportLedgerExcel parses an uploaded Excel file and inserts entries atomically
@@ -114,4 +119,17 @@ func (u *LedgerUsecase) ListEntries(ctx context.Context, filter domain.LedgerFil
 	}
 
 	return entries, summary, nil
+}
+
+func (u *LedgerUsecase) GetPublicSummary(ctx context.Context, mosqueID uuid.UUID) (*domain.LedgerSummary, error) {
+	if u.mosqueRepo != nil {
+		mosque, err := u.mosqueRepo.GetByID(ctx, mosqueID)
+		if err != nil {
+			return nil, err
+		}
+		if mosque.Status != domain.MosqueStatusVerified {
+			return nil, domain.ErrMosqueNotVerified
+		}
+	}
+	return u.ledgerRepo.GetSummary(ctx, mosqueID)
 }

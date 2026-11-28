@@ -94,6 +94,7 @@ type EventRepository interface {
 	Create(ctx context.Context, event *Event) error
 	GetByID(ctx context.Context, id uuid.UUID) (*Event, error)
 	Update(ctx context.Context, event *Event) error
+	Delete(ctx context.Context, id uuid.UUID) error
 	UpdateModerationStatus(ctx context.Context, id uuid.UUID, status ModerationStatus) error
 	List(ctx context.Context, filter EventFilter) ([]Event, *string, error)
 
@@ -103,4 +104,5 @@ type EventRepository interface {
 	GetRegistrationByEventAndUser(ctx context.Context, eventID, userID uuid.UUID) (*EventRegistration, error)
 	UpdateRegistrationStatus(ctx context.Context, id uuid.UUID, status RegistrationStatus, checkedInAt *time.Time) error
 	ListUserRegistrations(ctx context.Context, userID uuid.UUID) ([]EventRegistration, error)
+	ListRegistrationsByEvent(ctx context.Context, eventID uuid.UUID) ([]EventRegistration, error)
 }

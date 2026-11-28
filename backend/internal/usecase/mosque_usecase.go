@@ -168,6 +168,31 @@ func (u *MosqueUsecase) RemoveMember(ctx context.Context, mosqueID, userID uuid.
 	return u.mosqueRepo.RemoveMember(ctx, mosqueID, userID)
 }
 
+func (u *MosqueUsecase) UpdateMemberRole(ctx context.Context, mosqueID, userID uuid.UUID, newRole domain.MemberRole) error {
+	target, err := u.mosqueRepo.GetMember(ctx, mosqueID, userID)
+	if err != nil {
+		return err
+	}
+
+	if target.MemberRole == domain.MemberRoleOwner && newRole != domain.MemberRoleOwner {
+		members, err := u.mosqueRepo.ListMembers(ctx, mosqueID)
+		if err != nil {
+			return err
+		}
+		ownerCount := 0
+		for _, m := range members {
+			if m.MemberRole == domain.MemberRoleOwner {
+				ownerCount++
+			}
+		}
+		if ownerCount <= 1 {
+			return domain.NewAppError(400, "LAST_OWNER_PROTECTED", "Masjid wajib memiliki minimal 1 pengurus dengan peran owner")
+		}
+	}
+
+	return u.mosqueRepo.UpdateMemberRole(ctx, mosqueID, userID, newRole)
+}
+
 func (u *MosqueUsecase) ListMembers(ctx context.Context, mosqueID uuid.UUID) ([]domain.MosqueMember, error) {
 	return u.mosqueRepo.ListMembers(ctx, mosqueID)
 }

@@ -13,6 +13,7 @@ import (
 
 type AdminUsecase struct {
 	mosqueRepo   domain.MosqueRepository
+	userRepo     domain.UserRepository
 	donationRepo domain.DonationRepository
 	donationUc   *DonationUsecase
 	notifRepo    domain.NotificationRepository
@@ -25,9 +26,15 @@ func NewAdminUsecase(
 	donationUc *DonationUsecase,
 	notifRepo domain.NotificationRepository,
 	eventRepo domain.EventRepository,
+	userRepo ...domain.UserRepository,
 ) *AdminUsecase {
+	var uRepo domain.UserRepository
+	if len(userRepo) > 0 {
+		uRepo = userRepo[0]
+	}
 	return &AdminUsecase{
 		mosqueRepo:   mosqueRepo,
+		userRepo:     uRepo,
 		donationRepo: donationRepo,
 		donationUc:   donationUc,
 		notifRepo:    notifRepo,
@@ -166,4 +173,101 @@ func (u *AdminUsecase) ListEventsForModeration(ctx context.Context) ([]domain.Ev
 
 func (u *AdminUsecase) ModerateEvent(ctx context.Context, eventID, adminID uuid.UUID, status domain.ModerationStatus) error {
 	return u.eventRepo.UpdateModerationStatus(ctx, eventID, status)
+}
+
+func (u *AdminUsecase) ListMosques(ctx context.Context, filter domain.MosqueFilter) ([]domain.Mosque, error) {
+	return u.mosqueRepo.List(ctx, filter)
+}
+
+func (u *AdminUsecase) UnsuspendMosque(ctx context.Context, mosqueID, adminID uuid.UUID) error {
+	mosque, err := u.mosqueRepo.GetByID(ctx, mosqueID)
+	if err != nil {
+		return err
+	}
+	if mosque.Status != domain.MosqueStatusSuspended {
+		return domain.NewAppError(400, "INVALID_STATUS", "Masjid tidak dalam status suspended")
+	}
+
+	targetStatus := domain.MosqueStatusPending
+	if verif, err := u.mosqueRepo.GetVerificationByMosqueID(ctx, mosqueID); err == nil && verif != nil && verif.Status == domain.VerificationStatusApproved {
+		targetStatus = domain.MosqueStatusVerified
+	}
+	return u.mosqueRepo.UpdateStatus(ctx, mosqueID, targetStatus)
+}
+
+func (u *AdminUsecase) ListUsers(ctx context.Context, filter domain.UserFilter) ([]domain.User, error) {
+	if u.userRepo == nil {
+		return []domain.User{}, nil
+	}
+	return u.userRepo.List(ctx, filter)
+}
+
+func (u *AdminUsecase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, status domain.UserStatus) error {
+	if u.userRepo == nil {
+		return domain.ErrInternal
+	}
+	user, err := u.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.SystemRole == domain.SystemRoleSystem || user.SystemRole == domain.SystemRoleAdmin {
+		return domain.NewAppError(403, "FORBIDDEN", "Status akun admin/sistem tidak dapat diubah melalui endpoint ini")
+	}
+	return u.userRepo.UpdateStatus(ctx, userID, status)
+}
+
+func (u *AdminUsecase) GetPlatformStats(ctx context.Context) (map[string]interface{}, error) {
+	allMosques, _ := u.mosqueRepo.List(ctx, domain.MosqueFilter{Limit: 1000})
+	var mosqueVerified, mosquePending, mosqueSuspended int
+	for _, m := range allMosques {
+		switch m.Status {
+		case domain.MosqueStatusVerified:
+			mosqueVerified++
+		case domain.MosqueStatusPending:
+			mosquePending++
+		case domain.MosqueStatusSuspended:
+			mosqueSuspended++
+		}
+	}
+
+	pendingStatus := domain.VerificationStatusSubmitted
+	pendingVerifs, _ := u.mosqueRepo.ListVerifications(ctx, &pendingStatus)
+
+	var totalUsers, activeUsers, blockedUsers int
+	if u.userRepo != nil {
+		users, _ := u.userRepo.List(ctx, domain.UserFilter{Limit: 1000})
+		totalUsers = len(users)
+		for _, usr := range users {
+			if usr.Status == domain.UserStatusBlocked {
+				blockedUsers++
+			} else {
+				activeUsers++
+			}
+		}
+	}
+
+	events, _, _ := u.eventRepo.List(ctx, domain.EventFilter{Limit: 1000, IncludeRemoved: true})
+	txs, _ := u.donationRepo.ListPaymentTransactions(ctx, 1000, 0)
+	var totalDonationGross int64
+	for _, tx := range txs {
+		totalDonationGross += tx.GrossAmount
+	}
+
+	return map[string]interface{}{
+		"mosques": map[string]int{
+			"total":     len(allMosques),
+			"verified":  mosqueVerified,
+			"pending":   mosquePending,
+			"suspended": mosqueSuspended,
+		},
+		"verifications_pending": len(pendingVerifs),
+		"users": map[string]int{
+			"total":   totalUsers,
+			"active":  activeUsers,
+			"blocked": blockedUsers,
+		},
+		"events_total":            len(events),
+		"donations_tx_count":      len(txs),
+		"donations_gross_total":   totalDonationGross,
+	}, nil
 }

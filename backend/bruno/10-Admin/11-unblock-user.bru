@@ -1,0 +1,26 @@
+meta {
+  name: Unblock User (Admin)
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/admin/users/{{jamaahId}}/status
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "status": "active"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.message: isDefined
+}

@@ -83,6 +83,12 @@ type CreateDonationCampaignRequest struct {
 	TargetAmount int64  `json:"target_amount" validate:"required,min=1000"`
 }
 
+type UpdateDonationCampaignRequest struct {
+	Title        *string                 `json:"title,omitempty" validate:"omitempty,min=3,max=200"`
+	TargetAmount *int64                  `json:"target_amount,omitempty" validate:"omitempty,min=1000"`
+	Status       *DonationCampaignStatus `json:"status,omitempty" validate:"omitempty,oneof=active completed closed"`
+}
+
 type CreateDonationRequest struct {
 	CampaignID   uuid.UUID       `json:"campaign_id" validate:"required"`
 	Amount       int64           `json:"amount" validate:"required,min=1000"`
@@ -112,6 +118,8 @@ type DonationRepository interface {
 	CreateCampaign(ctx context.Context, camp *DonationCampaign) error
 	GetCampaignByID(ctx context.Context, id uuid.UUID) (*DonationCampaign, error)
 	ListCampaigns(ctx context.Context, mosqueID uuid.UUID) ([]DonationCampaign, error)
+	ListPublicCampaigns(ctx context.Context, limit, offset int) ([]DonationCampaign, error)
+	UpdateCampaign(ctx context.Context, camp *DonationCampaign) error
 	IncrementCollectedAmount(ctx context.Context, id uuid.UUID, amount int64) error
 
 	CreateDonation(ctx context.Context, donation *Donation) error
@@ -119,6 +127,7 @@ type DonationRepository interface {
 	GetDonationByIdempotencyKey(ctx context.Context, key string) (*Donation, error)
 	UpdateDonationPaid(ctx context.Context, id uuid.UUID, paidAt time.Time) error
 	ListUserDonations(ctx context.Context, userID uuid.UUID) ([]Donation, error)
+	ListMosqueDonations(ctx context.Context, mosqueID uuid.UUID, limit, offset int) ([]Donation, error)
 
 	CreatePaymentTransaction(ctx context.Context, tx *PaymentTransaction) error
 	GetPaymentTransactionByID(ctx context.Context, id uuid.UUID) (*PaymentTransaction, error)

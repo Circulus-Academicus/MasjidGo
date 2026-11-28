@@ -1,0 +1,26 @@
+meta {
+  name: Update Member Role (Takmir Owner)
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/members/{{jamaahId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "member_role": "committee"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.message: isDefined
+}

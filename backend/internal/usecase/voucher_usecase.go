@@ -110,6 +110,44 @@ func (u *VoucherUsecase) GetCampaign(ctx context.Context, id uuid.UUID) (*domain
 	return u.voucherRepo.GetCampaignByID(ctx, id)
 }
 
+func (u *VoucherUsecase) UpdateCampaign(ctx context.Context, mosqueID, campaignID uuid.UUID, req *domain.UpdateVoucherCampaignRequest) (*domain.VoucherCampaign, error) {
+	camp, err := u.voucherRepo.GetCampaignByID(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	if camp.MosqueID != mosqueID {
+		return nil, domain.ErrForbidden
+	}
+
+	if req.Title != nil && *req.Title != "" {
+		camp.Title = *req.Title
+	}
+	if req.SponsorName != nil {
+		camp.SponsorName = req.SponsorName
+	}
+	if req.QuotaTotal != nil {
+		if *req.QuotaTotal < camp.QuotaClaimed {
+			return nil, domain.NewAppError(400, "INVALID_QUOTA", "Kuota total tidak boleh lebih kecil dari jumlah yang sudah diklaim")
+		}
+		camp.QuotaTotal = *req.QuotaTotal
+		if u.redis != nil {
+			remaining := camp.QuotaTotal - camp.QuotaClaimed
+			_ = u.redis.SetCampaignQuota(ctx, camp.ID.String(), remaining, 7*24*time.Hour)
+		}
+	}
+	if req.ClaimOpensAt != nil {
+		camp.ClaimOpensAt = *req.ClaimOpensAt
+	}
+	if req.Status != nil {
+		camp.Status = *req.Status
+	}
+
+	if err := u.voucherRepo.UpdateCampaign(ctx, camp); err != nil {
+		return nil, err
+	}
+	return camp, nil
+}
+
 // FlashClaim: Go + Redis Lua Script
 func (u *VoucherUsecase) FlashClaim(ctx context.Context, campaignID, userID uuid.UUID) (*domain.ClaimResponse, error) {
 	campIDStr := campaignID.String()

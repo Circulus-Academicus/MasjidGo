@@ -66,6 +66,41 @@ func (h *EventHandler) UpdateEvent(c *fiber.Ctx) error {
 	return response.OK(c, event)
 }
 
+func (h *EventHandler) DeleteEvent(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	eventID, err := uuid.Parse(c.Params("eid"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID acara tidak valid")
+	}
+
+	if err := h.eventUc.DeleteEvent(c.Context(), mosqueID, eventID); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{"message": "Kajian berhasil dibatalkan/dihapus"})
+}
+
+func (h *EventHandler) ListEventRegistrations(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	eventID, err := uuid.Parse(c.Params("eid"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID acara tidak valid")
+	}
+
+	regs, err := h.eventUc.ListEventRegistrations(c.Context(), mosqueID, eventID)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, regs)
+}
+
 func (h *EventHandler) GetEvent(c *fiber.Ctx) error {
 	eventIDStr := c.Params("id")
 	eventID, err := uuid.Parse(eventIDStr)

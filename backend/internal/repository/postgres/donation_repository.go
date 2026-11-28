@@ -87,6 +87,96 @@ func (r *DonationRepository) IncrementCollectedAmount(ctx context.Context, id uu
 	return err
 }
 
+func (r *DonationRepository) ListPublicCampaigns(ctx context.Context, limit, offset int) ([]domain.DonationCampaign, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	query := `
+		SELECT dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status,
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
+		FROM donation_campaigns dc
+		JOIN mosques m ON m.id = dc.mosque_id
+		WHERE dc.status = 'active' AND m.status = 'verified'
+		ORDER BY dc.id DESC
+		LIMIT $1 OFFSET $2
+	`
+	rows, err := r.pool.Query(ctx, query, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]domain.DonationCampaign, 0)
+	for rows.Next() {
+		var dc domain.DonationCampaign
+		var m domain.Mosque
+		if err := rows.Scan(
+			&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status,
+			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt); err != nil {
+			return nil, err
+		}
+		dc.Mosque = &m
+		list = append(list, dc)
+	}
+	return list, nil
+}
+
+func (r *DonationRepository) UpdateCampaign(ctx context.Context, camp *domain.DonationCampaign) error {
+	query := `
+		UPDATE donation_campaigns
+		SET title = $1, target_amount = $2, status = $3
+		WHERE id = $4
+	`
+	_, err := r.pool.Exec(ctx, query, camp.Title, camp.TargetAmount, camp.Status, camp.ID)
+	return err
+}
+
+func (r *DonationRepository) ListMosqueDonations(ctx context.Context, mosqueID uuid.UUID, limit, offset int) ([]domain.Donation, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	query := `
+		SELECT d.id, d.campaign_id, d.user_id, d.amount, d.channel, d.status, d.idempotency_key, d.created_at, d.paid_at,
+		       dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status,
+		       u.id, u.name, u.phone
+		FROM donations d
+		JOIN donation_campaigns dc ON dc.id = d.campaign_id
+		LEFT JOIN users u ON u.id = d.user_id
+		WHERE dc.mosque_id = $1
+		ORDER BY d.created_at DESC
+		LIMIT $2 OFFSET $3
+	`
+	rows, err := r.pool.Query(ctx, query, mosqueID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]domain.Donation, 0)
+	for rows.Next() {
+		var d domain.Donation
+		var dc domain.DonationCampaign
+		var uID *uuid.UUID
+		var uName, uPhone *string
+		if err := rows.Scan(
+			&d.ID, &d.CampaignID, &d.UserID, &d.Amount, &d.Channel, &d.Status, &d.IdempotencyKey, &d.CreatedAt, &d.PaidAt,
+			&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status,
+			&uID, &uName, &uPhone); err != nil {
+			return nil, err
+		}
+		d.Campaign = &dc
+		if uID != nil && uName != nil && uPhone != nil {
+			d.User = &domain.User{
+				ID:    *uID,
+				Name:  *uName,
+				Phone: *uPhone,
+			}
+		}
+		list = append(list, d)
+	}
+	return list, nil
+}
+
 // Donations
 func (r *DonationRepository) CreateDonation(ctx context.Context, d *domain.Donation) error {
 	query := `

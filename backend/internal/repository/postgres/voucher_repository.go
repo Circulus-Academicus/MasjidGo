@@ -152,6 +152,17 @@ func (r *VoucherRepository) ListCampaignsByMosqueID(ctx context.Context, mosqueI
 	return list, nil
 }
 
+func (r *VoucherRepository) UpdateCampaign(ctx context.Context, camp *domain.VoucherCampaign) error {
+	query := `
+		UPDATE voucher_campaigns
+		SET title = $1, sponsor_name = $2, quota_total = $3, claim_opens_at = $4, status = $5
+		WHERE id = $6
+	`
+	_, err := r.pool.Exec(ctx, query,
+		camp.Title, camp.SponsorName, camp.QuotaTotal, camp.ClaimOpensAt, camp.Status, camp.ID)
+	return err
+}
+
 func (r *VoucherRepository) UpdateCampaignStatus(ctx context.Context, id uuid.UUID, status domain.CampaignStatus) error {
 	query := `UPDATE voucher_campaigns SET status = $1 WHERE id = $2`
 	_, err := r.pool.Exec(ctx, query, status, id)

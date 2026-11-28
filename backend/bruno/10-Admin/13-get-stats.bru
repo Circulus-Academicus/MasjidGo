@@ -1,0 +1,21 @@
+meta {
+  name: Get Platform Stats (Admin)
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/stats
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.mosques: isDefined
+  res.body.data.users: isDefined
+}

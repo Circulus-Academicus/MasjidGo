@@ -1,0 +1,18 @@
+meta {
+  name: Public Ledger Summary
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/ledger/summary
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.total_in: isDefined
+  res.body.data.total_out: isDefined
+  res.body.data.balance: isDefined
+}

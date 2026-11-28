@@ -1,0 +1,20 @@
+meta {
+  name: List Duty Swaps (Takmir)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/duty-swaps
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

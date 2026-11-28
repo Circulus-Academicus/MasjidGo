@@ -105,3 +105,17 @@ func (h *DutyHandler) ProcessSwapDecision(c *fiber.Ctx) error {
 
 	return response.OK(c, fiber.Map{"message": "Keputusan tukar jadwal berhasil diproses"})
 }
+
+func (h *DutyHandler) ListSwaps(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	swaps, err := h.dutyUc.ListSwapsByMosque(c.Context(), mosqueID)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, swaps)
+}

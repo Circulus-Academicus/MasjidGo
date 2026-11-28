@@ -1,0 +1,43 @@
+meta {
+  name: Register Jamaah
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  const ts = Date.now() + 1;
+  const suffix = String(ts).slice(-8);
+  const email = "jamaah." + ts + "@masjidgo.test";
+  const phone = "+62813" + suffix;
+  bru.setVar("jamaahEmail", email);
+  bru.setVar("jamaahPhone", phone);
+  bru.setEnvVar("jamaahEmail", email);
+  bru.setEnvVar("jamaahPhone", phone);
+}
+
+body:json {
+  {
+    "name": "Jamaah Uji",
+    "phone": "{{jamaahPhone}}",
+    "email": "{{jamaahEmail}}",
+    "password": "password123"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.data) {
+    if (res.body.data.user_id) bru.setEnvVar("jamaahId", res.body.data.user_id);
+    if (res.body.data.dev_token) bru.setEnvVar("verifyToken", res.body.data.dev_token);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.user_id: isDefined
+}

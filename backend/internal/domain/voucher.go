@@ -61,6 +61,14 @@ type CreateVoucherCampaignRequest struct {
 	ClaimOpenAt  *time.Time `json:"claim_open_at,omitempty"`
 }
 
+type UpdateVoucherCampaignRequest struct {
+	Title        *string         `json:"title,omitempty" validate:"omitempty,min=3,max=200"`
+	SponsorName  *string         `json:"sponsor_name,omitempty" validate:"omitempty,max=150"`
+	QuotaTotal   *int            `json:"quota_total,omitempty" validate:"omitempty,min=1"`
+	ClaimOpensAt *time.Time      `json:"claim_opens_at,omitempty"`
+	Status       *CampaignStatus `json:"status,omitempty" validate:"omitempty,oneof=scheduled open closed"`
+}
+
 type ClaimResponse struct {
 	ClaimID uuid.UUID `json:"claim_id"`
 	Status  string    `json:"status"`
@@ -72,6 +80,7 @@ type VoucherRepository interface {
 	GetCampaignByID(ctx context.Context, id uuid.UUID) (*VoucherCampaign, error)
 	GetCampaignByEventID(ctx context.Context, eventID uuid.UUID) (*VoucherCampaign, error)
 	ListCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]VoucherCampaign, error)
+	UpdateCampaign(ctx context.Context, camp *VoucherCampaign) error
 	UpdateCampaignStatus(ctx context.Context, id uuid.UUID, status CampaignStatus) error
 	IncrementQuotaClaimed(ctx context.Context, id uuid.UUID) error
 

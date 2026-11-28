@@ -1,0 +1,27 @@
+meta {
+  name: Update Donation Campaign (Takmir)
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/donation-campaigns/{{donCampId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "title": "Renovasi Tempat Wudhu (Tahap 2)",
+    "target_amount": 30000000
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.target_amount: eq 30000000
+}

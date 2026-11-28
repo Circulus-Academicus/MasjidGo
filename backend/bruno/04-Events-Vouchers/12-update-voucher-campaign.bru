@@ -1,0 +1,27 @@
+meta {
+  name: Update Voucher Campaign (Takmir)
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/voucher-campaigns/{{campaignId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "title": "Kupon Konsumsi Jumat Berkah Updated",
+    "quota_total": 60
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.quota_total: eq 60
+}
