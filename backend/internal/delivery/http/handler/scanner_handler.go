@@ -3,6 +3,7 @@ package handler
 import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
 	"github.com/kelompok-k04/masjidgo-backend/internal/usecase"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/validator"
@@ -22,6 +23,10 @@ func (h *ScannerHandler) Checkin(c *fiber.Ctx) error {
 	if val := c.Locals("userID"); val != nil {
 		scannerUserID = val.(uuid.UUID)
 	}
+	var scannerRole domain.SystemRole
+	if val := c.Locals("userRole"); val != nil {
+		scannerRole = val.(domain.SystemRole)
+	}
 
 	var req usecase.CheckinRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -32,7 +37,7 @@ func (h *ScannerHandler) Checkin(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data check-in tidak valid", err.Error())
 	}
 
-	res, err := h.scannerUc.Checkin(c.Context(), scannerUserID, &req)
+	res, err := h.scannerUc.Checkin(c.Context(), scannerUserID, scannerRole, &req)
 	if err != nil {
 		return err
 	}
@@ -46,6 +51,10 @@ func (h *ScannerHandler) Redeem(c *fiber.Ctx) error {
 	if val := c.Locals("userID"); val != nil {
 		scannerUserID = val.(uuid.UUID)
 	}
+	var scannerRole domain.SystemRole
+	if val := c.Locals("userRole"); val != nil {
+		scannerRole = val.(domain.SystemRole)
+	}
 
 	var req usecase.RedeemRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -56,7 +65,7 @@ func (h *ScannerHandler) Redeem(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data redeem tidak valid", err.Error())
 	}
 
-	res, err := h.scannerUc.Redeem(c.Context(), scannerUserID, &req)
+	res, err := h.scannerUc.Redeem(c.Context(), scannerUserID, scannerRole, &req)
 	if err != nil {
 		return err
 	}

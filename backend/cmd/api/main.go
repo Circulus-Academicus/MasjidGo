@@ -68,11 +68,11 @@ func main() {
 	dutyUc := usecase.NewDutyUsecase(dutyRepo, mosqueRepo)
 	eventUc := usecase.NewEventUsecase(eventRepo, rClient)
 	voucherUc := usecase.NewVoucherUsecase(voucherRepo, eventRepo, rClient)
-	scannerUc := usecase.NewScannerUsecase(eventRepo, voucherRepo, userRepo, rClient)
-	ledgerUc := usecase.NewLedgerUsecase(ledgerRepo)
+	scannerUc := usecase.NewScannerUsecase(eventRepo, voucherRepo, userRepo, rClient, mosqueRepo)
+	ledgerUc := usecase.NewLedgerUsecase(ledgerRepo, mosqueRepo)
 	notifUc := usecase.NewNotificationUsecase(notifRepo, dutyRepo)
 	donationUc := usecase.NewDonationUsecase(donationRepo, ledgerRepo, cfg)
-	adminUc := usecase.NewAdminUsecase(mosqueRepo, donationRepo, donationUc, notifRepo, eventRepo)
+	adminUc := usecase.NewAdminUsecase(mosqueRepo, donationRepo, donationUc, notifRepo, eventRepo, userRepo)
 
 	// 7. HTTP Handlers
 	authHandler := handler.NewAuthHandler(authUc)
@@ -147,6 +147,8 @@ func main() {
 	auth.Post("/login", captchaMiddleware, authHandler.Login)
 	auth.Post("/refresh", authHandler.RefreshToken)
 	auth.Post("/logout", authHandler.Logout)
+	auth.Post("/forgot-password", authHandler.ForgotPassword)
+	auth.Post("/reset-password", authHandler.ResetPassword)
 
 	me := api.Group("/me", jwtManager.Protected())
 	me.Get("/", authHandler.GetMe)
@@ -169,6 +171,9 @@ func main() {
 
 	api.Get("/mosques", mosqueHandler.ListMosques)
 	api.Get("/mosques/:id", mosqueHandler.GetMosque)
+	api.Get("/mosques/:id/donation-campaigns", donationHandler.ListCampaigns)
+	api.Get("/mosques/:id/ledger/summary", ledgerHandler.GetPublicSummary)
+	api.Get("/donation-campaigns", donationHandler.ListPublicCampaigns)
 
 	api.Get("/events", eventHandler.ListEvents)
 	api.Get("/events/:id", eventHandler.GetEvent)
@@ -210,15 +215,19 @@ func main() {
 	// Members (100% free multi-panitia)
 	mosques.Get("/:id/members", middleware.RequireMosqueRole(mosqueRepo), mosqueHandler.ListMembers)
 	mosques.Post("/:id/members", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.InviteMember)
+	mosques.Patch("/:id/members/:user_id", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.UpdateMemberRole)
 	mosques.Delete("/:id/members/:user_id", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.RemoveMember)
 
 	// Events (Takmir)
 	mosques.Post("/:id/events", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), eventHandler.CreateEvent)
 	mosques.Patch("/:id/events/:eid", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), eventHandler.UpdateEvent)
+	mosques.Delete("/:id/events/:eid", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), eventHandler.DeleteEvent)
+	mosques.Get("/:id/events/:eid/registrations", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), eventHandler.ListEventRegistrations)
 	mosques.Post("/:id/events/:eid/voucher-campaign", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), voucherHandler.CreateCampaign)
 
 	// Voucher Campaigns / Jumat Berkah (Takmir)
 	mosques.Post("/:id/voucher-campaigns", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), voucherHandler.CreateCampaign)
+	mosques.Patch("/:id/voucher-campaigns/:cid", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), voucherHandler.UpdateCampaign)
 	mosques.Get("/:id/voucher-campaigns", middleware.RequireMosqueRole(mosqueRepo), voucherHandler.ListMosqueCampaigns)
 
 	// Ledger (Takmir Private: template download, bulk import, reversal, reports)
@@ -231,12 +240,14 @@ func main() {
 	// Duty Rosters (Takmir & Jamaah)
 	mosques.Get("/:id/duty-rosters", dutyHandler.ListDutyRosters)
 	mosques.Put("/:id/duty-rosters", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleCommittee), dutyHandler.SetDutyRosters)
+	mosques.Get("/:id/duty-swaps", middleware.RequireMosqueRole(mosqueRepo), dutyHandler.ListSwaps)
 	api.Post("/duty-rosters/:id/swaps", jwtManager.Protected(), dutyHandler.RequestSwap)
 	api.Patch("/duty-swaps/:id", jwtManager.Protected(), dutyHandler.ProcessSwapDecision)
 
 	// Donation Campaigns (Takmir)
 	mosques.Post("/:id/donation-campaigns", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.CreateCampaign)
-	mosques.Get("/:id/donation-campaigns", donationHandler.ListCampaigns)
+	mosques.Patch("/:id/donation-campaigns/:cid", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.UpdateCampaign)
+	mosques.Get("/:id/donations", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.ListMosqueDonations)
 
 	// ==================== WEBHOOKS ====================
 	api.Post("/webhooks/payment", donationHandler.HandlePaymentWebhook)
@@ -254,7 +265,12 @@ func main() {
 	admin.Post("/moderation/events/:id/flag", adminHandler.FlagEvent)
 	admin.Post("/moderation/events/:id/remove", adminHandler.RemoveEvent)
 	admin.Post("/moderation/events/:id/restore", adminHandler.RestoreEvent)
+	admin.Get("/mosques", adminHandler.ListMosques)
 	admin.Post("/mosques/:id/suspend", adminHandler.SuspendMosque)
+	admin.Post("/mosques/:id/unsuspend", adminHandler.UnsuspendMosque)
+	admin.Get("/users", adminHandler.ListUsers)
+	admin.Patch("/users/:id/status", adminHandler.UpdateUserStatus)
+	admin.Get("/stats", adminHandler.GetStats)
 
 	// 10. Start Server with Graceful Shutdown
 	go func() {

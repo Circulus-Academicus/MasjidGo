@@ -92,5 +92,6 @@ type DutyRepository interface {
 	CreateSwap(ctx context.Context, swap *DutySwap) error
 	GetSwapByID(ctx context.Context, id uuid.UUID) (*DutySwap, error)
 	GetPendingSwapByRosterID(ctx context.Context, rosterID uuid.UUID) (*DutySwap, error)
+	ListSwapsByMosque(ctx context.Context, mosqueID uuid.UUID) ([]DutySwap, error)
 	UpdateSwapStatus(ctx context.Context, id uuid.UUID, status SwapStatus) error
 }

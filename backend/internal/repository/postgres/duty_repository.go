@@ -186,3 +186,42 @@ func (r *DutyRepository) UpdateSwapStatus(ctx context.Context, id uuid.UUID, sta
 	_, err := r.pool.Exec(ctx, query, status, id)
 	return err
 }
+
+func (r *DutyRepository) ListSwapsByMosque(ctx context.Context, mosqueID uuid.UUID) ([]domain.DutySwap, error) {
+	query := `
+		SELECT ds.id, ds.roster_id, ds.to_user_id, ds.status,
+		       dr.id, dr.mosque_id, dr.user_id, dr.duty, dr.prayer, dr.duty_date::text, dr.status,
+		       fu.id, fu.name, fu.phone,
+		       tu.id, tu.name, tu.phone
+		FROM duty_swaps ds
+		JOIN duty_rosters dr ON dr.id = ds.roster_id
+		JOIN users fu ON fu.id = dr.user_id
+		JOIN users tu ON tu.id = ds.to_user_id
+		WHERE dr.mosque_id = $1
+		ORDER BY dr.duty_date DESC, ds.id DESC
+	`
+	rows, err := r.pool.Query(ctx, query, mosqueID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]domain.DutySwap, 0)
+	for rows.Next() {
+		var ds domain.DutySwap
+		var dr domain.DutyRoster
+		var fromUser, toUser domain.User
+		if err := rows.Scan(
+			&ds.ID, &ds.RosterID, &ds.ToUserID, &ds.Status,
+			&dr.ID, &dr.MosqueID, &dr.UserID, &dr.Duty, &dr.Prayer, &dr.DutyDate, &dr.Status,
+			&fromUser.ID, &fromUser.Name, &fromUser.Phone,
+			&toUser.ID, &toUser.Name, &toUser.Phone); err != nil {
+			return nil, err
+		}
+		dr.User = &fromUser
+		ds.Roster = &dr
+		ds.ToUser = &toUser
+		list = append(list, ds)
+	}
+	return list, nil
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,11 +19,18 @@ import (
 )
 
 type AuthUsecase struct {
-	userRepo   domain.UserRepository
-	mosqueRepo domain.MosqueRepository
-	jwtManager *middleware.JWTManager
-	redis      *redisRepo.RedisClient
-	cfg        *config.Config
+	userRepo        domain.UserRepository
+	mosqueRepo      domain.MosqueRepository
+	jwtManager      *middleware.JWTManager
+	redis           *redisRepo.RedisClient
+	cfg             *config.Config
+	resetTokensMem  sync.Map // fallback when Redis is unavailable
+	resetLimitsMem  sync.Map // fallback rate limit when Redis is unavailable
+}
+
+type memResetEntry struct {
+	userID    string
+	expiresAt time.Time
 }
 
 func NewAuthUsecase(
@@ -85,6 +93,7 @@ func (u *AuthUsecase) Register(ctx context.Context, req *domain.RegisterRequest)
 		Name:            req.Name,
 		PasswordHash:    &hashStr,
 		SystemRole:      domain.SystemRoleJamaah,
+		Status:          domain.UserStatusActive,
 		EmailVerifiedAt: nil, // NULL = belum aktivasi
 		CreatedAt:       time.Now().UTC(),
 	}
@@ -105,10 +114,16 @@ func (u *AuthUsecase) Register(ctx context.Context, req *domain.RegisterRequest)
 		log.Printf("Warning: failed to send verification email to %s: %v", email, err)
 	}
 
+	var devToken string
+	if u.cfg != nil && u.cfg.AppEnv == "development" {
+		devToken = token
+	}
+
 	return &domain.RegisterResponse{
-		Message: "Pendaftaran berhasil, silakan periksa email untuk tautan aktivasi akun",
-		Email:   email,
-		UserID:  userID,
+		Message:  "Pendaftaran berhasil, silakan periksa email untuk tautan aktivasi akun",
+		Email:    email,
+		UserID:   userID,
+		DevToken: devToken,
 	}, nil
 }
 
@@ -239,7 +254,16 @@ func (u *AuthUsecase) Login(ctx context.Context, req *domain.LoginRequest) (*dom
 		return nil, domain.NewAppError(403, "FORBIDDEN", "Akun sistem dilarang login")
 	}
 
+	// Blocked user forbidden to login
+	if user.Status == domain.UserStatusBlocked {
+		return nil, domain.NewAppError(403, "USER_BLOCKED", "Akun Anda telah diblokir oleh administrator")
+	}
+
 	// Check email verification status
+	if user.Status == domain.UserStatusBlocked {
+		return nil, domain.NewAppError(403, "USER_BLOCKED", "Akun Anda telah diblokir oleh administrator")
+	}
+
 	if user.EmailVerifiedAt == nil {
 		return nil, domain.ErrEmailNotVerified
 	}
@@ -280,6 +304,10 @@ func (u *AuthUsecase) RefreshToken(ctx context.Context, refreshToken string) (*d
 	user, err := u.userRepo.GetByID(ctx, uid)
 	if err != nil {
 		return nil, domain.NewAppError(401, "USER_NOT_FOUND", "Pengguna tidak ditemukan")
+	}
+
+	if user.Status == domain.UserStatusBlocked {
+		return nil, domain.NewAppError(403, "USER_BLOCKED", "Akun Anda telah diblokir oleh administrator")
 	}
 
 	if user.EmailVerifiedAt == nil {
@@ -354,4 +382,98 @@ func (u *AuthUsecase) ChangePassword(ctx context.Context, userID uuid.UUID, req 
 	}
 
 	return u.userRepo.UpdatePassword(ctx, userID, string(hash))
+}
+
+func (u *AuthUsecase) ForgotPassword(ctx context.Context, req *domain.ForgotPasswordRequest) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+
+	// Rate limit 60 seconds per email
+	if u.redis != nil {
+		allowed, err := u.redis.SetPasswordResetLimit(ctx, email, 60*time.Second)
+		if err == nil && !allowed {
+			return "", domain.ErrRateLimited
+		}
+	} else {
+		now := time.Now()
+		if val, ok := u.resetLimitsMem.Load(email); ok {
+			if exp, ok2 := val.(time.Time); ok2 && now.Before(exp) {
+				return "", domain.ErrRateLimited
+			}
+		}
+		u.resetLimitsMem.Store(email, now.Add(60*time.Second))
+	}
+
+	user, err := u.userRepo.GetByEmail(ctx, email)
+	if err != nil || user == nil || user.SystemRole == domain.SystemRoleSystem {
+		// Return nil to prevent email enumeration
+		return "", nil
+	}
+
+	token := uuid.NewString()
+	if u.redis != nil {
+		if err := u.redis.SetPasswordResetToken(ctx, token, user.ID.String(), 1*time.Hour); err != nil {
+			log.Printf("Warning: failed to store password reset token in redis: %v", err)
+		}
+	} else {
+		u.resetTokensMem.Store(token, memResetEntry{
+			userID:    user.ID.String(),
+			expiresAt: time.Now().Add(1 * time.Hour),
+		})
+	}
+
+	if err := mailer.SendPasswordResetEmail(ctx, email, user.Name, token); err != nil {
+		log.Printf("Warning: failed to send password reset email to %s: %v", email, err)
+	}
+
+	if u.cfg != nil && u.cfg.AppEnv == "development" {
+		return token, nil
+	}
+	return "", nil
+}
+
+func (u *AuthUsecase) ResetPassword(ctx context.Context, req *domain.ResetPasswordRequest) error {
+	token := strings.TrimSpace(req.Token)
+	if token == "" {
+		return domain.NewAppError(400, "INVALID_TOKEN", "Token reset kata sandi tidak valid")
+	}
+
+	var userIDStr string
+	if u.redis != nil {
+		val, err := u.redis.GetPasswordResetToken(ctx, token)
+		if err == nil {
+			userIDStr = val
+		}
+	}
+	if userIDStr == "" {
+		if val, ok := u.resetTokensMem.Load(token); ok {
+			if entry, ok2 := val.(memResetEntry); ok2 && time.Now().Before(entry.expiresAt) {
+				userIDStr = entry.userID
+			}
+		}
+	}
+
+	if userIDStr == "" {
+		return domain.NewAppError(400, "INVALID_TOKEN", "Token reset kata sandi tidak valid atau telah kedaluwarsa")
+	}
+
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		return domain.NewAppError(400, "INVALID_TOKEN", "Token reset kata sandi tidak valid")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	if err := u.userRepo.UpdatePassword(ctx, userID, string(hash)); err != nil {
+		return err
+	}
+
+	if u.redis != nil {
+		_ = u.redis.DelPasswordResetToken(ctx, token)
+	}
+	u.resetTokensMem.Delete(token)
+
+	return nil
 }

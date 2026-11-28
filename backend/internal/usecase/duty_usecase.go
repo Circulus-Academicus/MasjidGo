@@ -101,3 +101,7 @@ func (u *DutyUsecase) ProcessSwapDecision(ctx context.Context, swapID uuid.UUID,
 
 	return u.dutyRepo.UpdateSwapStatus(ctx, swapID, decision)
 }
+
+func (u *DutyUsecase) ListSwapsByMosque(ctx context.Context, mosqueID uuid.UUID) ([]domain.DutySwap, error) {
+	return u.dutyRepo.ListSwapsByMosque(ctx, mosqueID)
+}

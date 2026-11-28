@@ -1,0 +1,16 @@
+meta {
+  name: List Public Donation Campaigns
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/donation-campaigns
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

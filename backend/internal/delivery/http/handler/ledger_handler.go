@@ -155,3 +155,17 @@ func (h *LedgerHandler) GetReports(c *fiber.Ctx) error {
 		"entries": entries,
 	})
 }
+
+func (h *LedgerHandler) GetPublicSummary(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	summary, err := h.ledgerUc.GetPublicSummary(c.Context(), mosqueID)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, summary)
+}

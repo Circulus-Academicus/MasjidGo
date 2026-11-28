@@ -100,11 +100,16 @@ type MemberInviteRequest struct {
 	MemberRole MemberRole `json:"member_role" validate:"required,oneof=owner treasurer committee"`
 }
 
+type MemberRoleUpdateRequest struct {
+	MemberRole MemberRole `json:"member_role" validate:"required,oneof=owner treasurer committee"`
+}
+
 type MosqueFilter struct {
 	Lat      *float64
 	Lng      *float64
 	RadiusKM *float64
 	Search   *string
+	Status   *MosqueStatus
 	Limit    int
 	Offset   int
 }
@@ -120,6 +125,7 @@ type MosqueRepository interface {
 	// Member
 	AddMember(ctx context.Context, member *MosqueMember) error
 	RemoveMember(ctx context.Context, mosqueID, userID uuid.UUID) error
+	UpdateMemberRole(ctx context.Context, mosqueID, userID uuid.UUID, role MemberRole) error
 	GetMember(ctx context.Context, mosqueID, userID uuid.UUID) (*MosqueMember, error)
 	ListMembers(ctx context.Context, mosqueID uuid.UUID) ([]MosqueMember, error)
 	ListUserMosques(ctx context.Context, userID uuid.UUID) ([]MosqueMember, error)

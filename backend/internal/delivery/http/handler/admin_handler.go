@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"strconv"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
 	"github.com/kelompok-k04/masjidgo-backend/internal/usecase"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
+	"github.com/kelompok-k04/masjidgo-backend/pkg/validator"
 )
 
 type AdminHandler struct {
@@ -187,4 +190,105 @@ func (h *AdminHandler) RestoreEvent(c *fiber.Ctx) error {
 	}
 
 	return response.OK(c, fiber.Map{"message": "Acara dipulihkan (ok)"})
+}
+
+func (h *AdminHandler) ListMosques(c *fiber.Ctx) error {
+	filter := domain.MosqueFilter{}
+	if s := c.Query("status"); s != "" {
+		st := domain.MosqueStatus(s)
+		filter.Status = &st
+	}
+	if q := c.Query("q"); q != "" {
+		filter.Search = &q
+	}
+	if lStr := c.Query("limit"); lStr != "" {
+		if l, err := strconv.Atoi(lStr); err == nil && l > 0 {
+			filter.Limit = l
+		}
+	}
+	if oStr := c.Query("offset"); oStr != "" {
+		if o, err := strconv.Atoi(oStr); err == nil && o >= 0 {
+			filter.Offset = o
+		}
+	}
+
+	mosques, err := h.adminUc.ListMosques(c.Context(), filter)
+	if err != nil {
+		return err
+	}
+	return response.OK(c, mosques)
+}
+
+func (h *AdminHandler) UnsuspendMosque(c *fiber.Ctx) error {
+	adminID := c.Locals("userID").(uuid.UUID)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	if err := h.adminUc.UnsuspendMosque(c.Context(), id, adminID); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{"message": "Masjid berhasil diaktifkan kembali"})
+}
+
+func (h *AdminHandler) ListUsers(c *fiber.Ctx) error {
+	filter := domain.UserFilter{}
+	if q := c.Query("q"); q != "" {
+		filter.Search = &q
+	}
+	if r := c.Query("role"); r != "" {
+		role := domain.SystemRole(r)
+		filter.Role = &role
+	}
+	if s := c.Query("status"); s != "" {
+		st := domain.UserStatus(s)
+		filter.Status = &st
+	}
+	if lStr := c.Query("limit"); lStr != "" {
+		if l, err := strconv.Atoi(lStr); err == nil && l > 0 {
+			filter.Limit = l
+		}
+	}
+	if oStr := c.Query("offset"); oStr != "" {
+		if o, err := strconv.Atoi(oStr); err == nil && o >= 0 {
+			filter.Offset = o
+		}
+	}
+
+	users, err := h.adminUc.ListUsers(c.Context(), filter)
+	if err != nil {
+		return err
+	}
+	return response.OK(c, users)
+}
+
+func (h *AdminHandler) UpdateUserStatus(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID pengguna tidak valid")
+	}
+
+	var req domain.UpdateUserStatusRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data status pengguna tidak valid", err.Error())
+	}
+
+	if err := h.adminUc.UpdateUserStatus(c.Context(), id, req.Status); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{"message": "Status pengguna berhasil diperbarui"})
+}
+
+func (h *AdminHandler) GetStats(c *fiber.Ctx) error {
+	stats, err := h.adminUc.GetPlatformStats(c.Context())
+	if err != nil {
+		return err
+	}
+	return response.OK(c, stats)
 }

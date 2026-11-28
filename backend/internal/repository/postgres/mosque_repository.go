@@ -151,6 +151,12 @@ func (r *MosqueRepository) List(ctx context.Context, filter domain.MosqueFilter)
 		idx++
 	}
 
+	if filter.Status != nil && *filter.Status != "" {
+		sb.WriteString(fmt.Sprintf(" AND status = $%d", idx))
+		args = append(args, *filter.Status)
+		idx++
+	}
+
 	if hasGeo {
 		sb.WriteString(" ORDER BY dist ASC")
 	} else {
@@ -202,6 +208,12 @@ func (r *MosqueRepository) AddMember(ctx context.Context, member *domain.MosqueM
 func (r *MosqueRepository) RemoveMember(ctx context.Context, mosqueID, userID uuid.UUID) error {
 	query := `DELETE FROM mosque_members WHERE mosque_id = $1 AND user_id = $2`
 	_, err := r.pool.Exec(ctx, query, mosqueID, userID)
+	return err
+}
+
+func (r *MosqueRepository) UpdateMemberRole(ctx context.Context, mosqueID, userID uuid.UUID, role domain.MemberRole) error {
+	query := `UPDATE mosque_members SET member_role = $1 WHERE mosque_id = $2 AND user_id = $3`
+	_, err := r.pool.Exec(ctx, query, role, mosqueID, userID)
 	return err
 }
 

@@ -40,6 +40,7 @@ type ScannerUsecase struct {
 	eventRepo   domain.EventRepository
 	voucherRepo domain.VoucherRepository
 	userRepo    domain.UserRepository
+	mosqueRepo  domain.MosqueRepository
 	redis       *redisRepo.RedisClient
 }
 
@@ -48,17 +49,36 @@ func NewScannerUsecase(
 	voucherRepo domain.VoucherRepository,
 	userRepo domain.UserRepository,
 	redis *redisRepo.RedisClient,
+	mosqueRepo ...domain.MosqueRepository,
 ) *ScannerUsecase {
+	var mRepo domain.MosqueRepository
+	if len(mosqueRepo) > 0 {
+		mRepo = mosqueRepo[0]
+	}
 	return &ScannerUsecase{
 		eventRepo:   eventRepo,
 		voucherRepo: voucherRepo,
 		userRepo:    userRepo,
+		mosqueRepo:  mRepo,
 		redis:       redis,
 	}
 }
 
+func (u *ScannerUsecase) ensureMosqueStaff(ctx context.Context, mosqueID, scannerUserID uuid.UUID, scannerRole domain.SystemRole) error {
+	if scannerRole == domain.SystemRoleAdmin {
+		return nil
+	}
+	if u.mosqueRepo == nil {
+		return domain.ErrForbidden
+	}
+	if _, err := u.mosqueRepo.GetMember(ctx, mosqueID, scannerUserID); err != nil {
+		return domain.NewAppError(403, "FORBIDDEN", "Hanya pengurus takmir aktif masjid terkait yang dapat melakukan pemindaian")
+	}
+	return nil
+}
+
 // Checkin: Standalone Tiket Kajian Scanner (POST /api/v1/scan/checkin)
-func (u *ScannerUsecase) Checkin(ctx context.Context, scannerUserID uuid.UUID, req *CheckinRequest) (*CheckinResponse, error) {
+func (u *ScannerUsecase) Checkin(ctx context.Context, scannerUserID uuid.UUID, scannerRole domain.SystemRole, req *CheckinRequest) (*CheckinResponse, error) {
 	tokenStr := strings.TrimSpace(req.Token)
 	var regIDStr string
 	for i, c := range tokenStr {
@@ -82,6 +102,13 @@ func (u *ScannerUsecase) Checkin(ctx context.Context, scannerUserID uuid.UUID, r
 	registration, err := u.eventRepo.GetRegistrationByID(ctx, regID)
 	if err != nil {
 		return nil, domain.ErrQRInvalid
+	}
+
+	if registration.Event == nil {
+		return nil, domain.ErrQRInvalid
+	}
+	if err := u.ensureMosqueStaff(ctx, registration.Event.MosqueID, scannerUserID, scannerRole); err != nil {
+		return nil, err
 	}
 
 	if secret == "" {
@@ -134,7 +161,7 @@ func (u *ScannerUsecase) Checkin(ctx context.Context, scannerUserID uuid.UUID, r
 }
 
 // Redeem: Standalone Tiket Jumat Berkah Scanner (POST /api/v1/scan/redeem)
-func (u *ScannerUsecase) Redeem(ctx context.Context, scannerUserID uuid.UUID, req *RedeemRequest) (*RedeemResponse, error) {
+func (u *ScannerUsecase) Redeem(ctx context.Context, scannerUserID uuid.UUID, scannerRole domain.SystemRole, req *RedeemRequest) (*RedeemResponse, error) {
 	tokenStr := strings.TrimSpace(req.Token)
 	var claimIDStr string
 	for i, c := range tokenStr {
@@ -158,6 +185,13 @@ func (u *ScannerUsecase) Redeem(ctx context.Context, scannerUserID uuid.UUID, re
 	claim, err := u.voucherRepo.GetClaimByID(ctx, claimID)
 	if err != nil {
 		return nil, domain.ErrQRInvalid
+	}
+
+	if claim.Campaign == nil {
+		return nil, domain.ErrQRInvalid
+	}
+	if err := u.ensureMosqueStaff(ctx, claim.Campaign.MosqueID, scannerUserID, scannerRole); err != nil {
+		return nil, err
 	}
 
 	if secret == "" {

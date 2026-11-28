@@ -184,3 +184,47 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 		"message": "Kata sandi berhasil diperbarui",
 	})
 }
+
+func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
+	var req domain.ForgotPasswordRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Format email tidak valid", err.Error())
+	}
+
+	devToken, err := h.authUc.ForgotPassword(c.Context(), &req)
+	if err != nil {
+		return err
+	}
+
+	res := fiber.Map{
+		"message": "Jika email terdaftar, tautan reset kata sandi telah dikirim",
+	}
+	if devToken != "" {
+		res["dev_token"] = devToken
+	}
+
+	return response.OK(c, res)
+}
+
+func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
+	var req domain.ResetPasswordRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data reset kata sandi tidak valid", err.Error())
+	}
+
+	if err := h.authUc.ResetPassword(c.Context(), &req); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{
+		"message": "Kata sandi berhasil diatur ulang",
+	})
+}

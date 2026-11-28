@@ -1,0 +1,36 @@
+meta {
+  name: Create Temp Event for Delete Test
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/events
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "title": "Kajian Sementara",
+    "speaker": "Ustadz Uji",
+    "starts_at": "2026-12-30T09:00:00Z",
+    "quota": 20,
+    "status": "draft"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.id) {
+    bru.setVar("tempEventId", res.body.data.id);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.id: isDefined
+}

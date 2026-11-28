@@ -1,0 +1,20 @@
+meta {
+  name: List Mosque Donations (Takmir)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/donations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

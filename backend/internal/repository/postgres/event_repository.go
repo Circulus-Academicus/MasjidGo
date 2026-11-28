@@ -108,6 +108,29 @@ func (r *EventRepository) UpdateModerationStatus(ctx context.Context, id uuid.UU
 	return err
 }
 
+func (r *EventRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `UPDATE voucher_campaigns SET event_id = NULL WHERE event_id = $1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM event_registrations WHERE event_id = $1`, id); err != nil {
+		return err
+	}
+	res, err := tx.Exec(ctx, `DELETE FROM events WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return tx.Commit(ctx)
+}
+
 func (r *EventRepository) List(ctx context.Context, filter domain.EventFilter) ([]domain.Event, *string, error) {
 	var sb strings.Builder
 	var args []interface{}
@@ -324,6 +347,36 @@ func (r *EventRepository) ListUserRegistrations(ctx context.Context, userID uuid
 		}
 		e.Mosque = &m
 		reg.Event = &e
+		list = append(list, reg)
+	}
+	return list, nil
+}
+
+func (r *EventRepository) ListRegistrationsByEvent(ctx context.Context, eventID uuid.UUID) ([]domain.EventRegistration, error) {
+	query := `
+		SELECT er.id, er.event_id, er.user_id, er.status, er.checked_in_at,
+		       u.id, u.name, u.phone, u.email
+		FROM event_registrations er
+		JOIN users u ON u.id = er.user_id
+		WHERE er.event_id = $1
+		ORDER BY er.checked_in_at DESC NULLS LAST, er.id DESC
+	`
+	rows, err := r.pool.Query(ctx, query, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]domain.EventRegistration, 0)
+	for rows.Next() {
+		var reg domain.EventRegistration
+		var u domain.User
+		if err := rows.Scan(
+			&reg.ID, &reg.EventID, &reg.UserID, &reg.Status, &reg.CheckedInAt,
+			&u.ID, &u.Name, &u.Phone, &u.Email); err != nil {
+			return nil, err
+		}
+		reg.User = &u
 		list = append(list, reg)
 	}
 	return list, nil

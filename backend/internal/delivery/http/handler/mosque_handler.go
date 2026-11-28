@@ -277,6 +277,31 @@ func (h *MosqueHandler) RemoveMember(c *fiber.Ctx) error {
 	return response.OK(c, fiber.Map{"message": "Pengurus berhasil dihapus"})
 }
 
+func (h *MosqueHandler) UpdateMemberRole(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	userID, err := uuid.Parse(c.Params("user_id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID pengguna tidak valid")
+	}
+
+	var req domain.MemberRoleUpdateRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data peran pengurus tidak valid", err.Error())
+	}
+
+	if err := h.mosqueUc.UpdateMemberRole(c.Context(), mosqueID, userID, req.MemberRole); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{"message": "Peran pengurus berhasil diperbarui"})
+}
+
 // Verification KYC
 func (h *MosqueHandler) SubmitVerification(c *fiber.Ctx) error {
 	mosqueIDStr := c.Params("id")

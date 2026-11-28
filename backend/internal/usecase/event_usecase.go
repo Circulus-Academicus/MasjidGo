@@ -90,6 +90,28 @@ func (u *EventUsecase) ListEvents(ctx context.Context, filter domain.EventFilter
 	return u.eventRepo.List(ctx, filter)
 }
 
+func (u *EventUsecase) DeleteEvent(ctx context.Context, mosqueID, eventID uuid.UUID) error {
+	ev, err := u.eventRepo.GetByID(ctx, eventID)
+	if err != nil {
+		return err
+	}
+	if ev.MosqueID != mosqueID {
+		return domain.ErrForbidden
+	}
+	return u.eventRepo.Delete(ctx, eventID)
+}
+
+func (u *EventUsecase) ListEventRegistrations(ctx context.Context, mosqueID, eventID uuid.UUID) ([]domain.EventRegistration, error) {
+	ev, err := u.eventRepo.GetByID(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	if ev.MosqueID != mosqueID {
+		return nil, domain.ErrForbidden
+	}
+	return u.eventRepo.ListRegistrationsByEvent(ctx, eventID)
+}
+
 // RSVP Registration
 func (u *EventUsecase) RegisterEvent(ctx context.Context, eventID, userID uuid.UUID) (*domain.EventRegistration, error) {
 	event, err := u.eventRepo.GetByID(ctx, eventID)

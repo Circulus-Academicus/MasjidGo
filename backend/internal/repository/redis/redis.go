@@ -172,3 +172,28 @@ func (r *RedisClient) SetEmailResendLimit(ctx context.Context, email string, ttl
 	return r.client.SetNX(ctx, key, "1", ttl).Result()
 }
 
+// Password Reset & Rate Limit
+func (r *RedisClient) SetPasswordResetToken(ctx context.Context, token, userID string, ttl time.Duration) error {
+	key := fmt.Sprintf("password_reset:%s", token)
+	return r.client.Set(ctx, key, userID, ttl).Err()
+}
+
+func (r *RedisClient) GetPasswordResetToken(ctx context.Context, token string) (string, error) {
+	key := fmt.Sprintf("password_reset:%s", token)
+	val, err := r.client.Get(ctx, key).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", nil
+	}
+	return val, err
+}
+
+func (r *RedisClient) DelPasswordResetToken(ctx context.Context, token string) error {
+	key := fmt.Sprintf("password_reset:%s", token)
+	return r.client.Del(ctx, key).Err()
+}
+
+func (r *RedisClient) SetPasswordResetLimit(ctx context.Context, email string, ttl time.Duration) (bool, error) {
+	key := fmt.Sprintf("password_reset_limit:%s", email)
+	return r.client.SetNX(ctx, key, "1", ttl).Result()
+}
+

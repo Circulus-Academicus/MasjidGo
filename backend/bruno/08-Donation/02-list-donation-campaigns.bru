@@ -7,11 +7,7 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/donation-campaigns
   body: none
-  auth: bearer
-}
-
-auth:bearer {
-  token: {{takmirToken}}
+  auth: none
 }
 
 assert {

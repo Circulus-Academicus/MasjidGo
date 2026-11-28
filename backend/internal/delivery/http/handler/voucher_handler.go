@@ -55,6 +55,32 @@ func (h *VoucherHandler) CreateCampaign(c *fiber.Ctx) error {
 	return response.Created(c, campaign)
 }
 
+func (h *VoucherHandler) UpdateCampaign(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	campID, err := uuid.Parse(c.Params("cid"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID kampanye voucher tidak valid")
+	}
+
+	var req domain.UpdateVoucherCampaignRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data pembaruan kampanye voucher tidak valid", err.Error())
+	}
+
+	camp, err := h.voucherUc.UpdateCampaign(c.Context(), mosqueID, campID, &req)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, camp)
+}
+
 func (h *VoucherHandler) ListMosqueCampaigns(c *fiber.Ctx) error {
 	mosqueIDStr := c.Params("id")
 	mosqueID, err := uuid.Parse(mosqueIDStr)

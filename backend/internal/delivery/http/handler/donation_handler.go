@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -184,6 +185,98 @@ func (h *DonationHandler) ListCampaigns(c *fiber.Ctx) error {
 func (h *DonationHandler) ListUserDonations(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uuid.UUID)
 	donations, err := h.donationUc.ListUserDonations(c.Context(), userID)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, donations)
+}
+
+func (h *DonationHandler) ListPublicCampaigns(c *fiber.Ctx) error {
+	limit := 20
+	if lStr := c.Query("limit"); lStr != "" {
+		if l, err := strconv.Atoi(lStr); err == nil && l > 0 {
+			limit = l
+		}
+	}
+	offset := 0
+	if oStr := c.Query("offset"); oStr != "" {
+		if o, err := strconv.Atoi(oStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	campaigns, err := h.donationRepo.ListPublicCampaigns(c.Context(), limit, offset)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, campaigns)
+}
+
+func (h *DonationHandler) UpdateCampaign(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	campID, err := uuid.Parse(c.Params("cid"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID kampanye donasi tidak valid")
+	}
+
+	camp, err := h.donationRepo.GetCampaignByID(c.Context(), campID)
+	if err != nil {
+		return err
+	}
+	if camp.MosqueID != mosqueID {
+		return domain.ErrForbidden
+	}
+
+	var req domain.UpdateDonationCampaignRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data pembaruan kampanye tidak valid", err.Error())
+	}
+
+	if req.Title != nil && *req.Title != "" {
+		camp.Title = *req.Title
+	}
+	if req.TargetAmount != nil {
+		camp.TargetAmount = *req.TargetAmount
+	}
+	if req.Status != nil {
+		camp.Status = *req.Status
+	}
+
+	if err := h.donationRepo.UpdateCampaign(c.Context(), camp); err != nil {
+		return err
+	}
+
+	return response.OK(c, camp)
+}
+
+func (h *DonationHandler) ListMosqueDonations(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	limit := 50
+	if lStr := c.Query("limit"); lStr != "" {
+		if l, err := strconv.Atoi(lStr); err == nil && l > 0 {
+			limit = l
+		}
+	}
+	offset := 0
+	if oStr := c.Query("offset"); oStr != "" {
+		if o, err := strconv.Atoi(oStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	donations, err := h.donationRepo.ListMosqueDonations(c.Context(), mosqueID, limit, offset)
 	if err != nil {
 		return err
 	}
