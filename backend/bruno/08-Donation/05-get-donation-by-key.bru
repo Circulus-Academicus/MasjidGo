@@ -1,0 +1,16 @@
+meta {
+  name: Get Donation by Idempotency Key (Anonymous Polling)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/donations/by-key/{{donationIdempotencyKey}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.idempotency_key: eq {{donationIdempotencyKey}}
+}
