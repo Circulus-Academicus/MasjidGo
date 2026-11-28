@@ -102,3 +102,13 @@ func (r *UserRepository) UpdateEmailVerified(ctx context.Context, id uuid.UUID, 
 	_, err := r.pool.Exec(ctx, query, verifiedAt, id)
 	return err
 }
+
+func (r *UserRepository) UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	query := `
+		UPDATE users
+		SET password_hash = $1
+		WHERE id = $2
+	`
+	_, err := r.pool.Exec(ctx, query, passwordHash, id)
+	return err
+}

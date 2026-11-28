@@ -163,3 +163,24 @@ func (h *AuthHandler) GetMeMosques(c *fiber.Ctx) error {
 	}
 	return response.OK(c, mosques)
 }
+
+func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(uuid.UUID)
+
+	var req domain.ChangePasswordRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data kata sandi tidak valid", err.Error())
+	}
+
+	if err := h.authUc.ChangePassword(c.Context(), userID, &req); err != nil {
+		return err
+	}
+
+	return response.OK(c, fiber.Map{
+		"message": "Kata sandi berhasil diperbarui",
+	})
+}

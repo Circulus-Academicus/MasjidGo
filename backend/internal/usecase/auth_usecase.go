@@ -333,3 +333,25 @@ func (u *AuthUsecase) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 func (u *AuthUsecase) GetUserMosques(ctx context.Context, userID uuid.UUID) ([]domain.MosqueMember, error) {
 	return u.mosqueRepo.ListUserMosques(ctx, userID)
 }
+
+func (u *AuthUsecase) ChangePassword(ctx context.Context, userID uuid.UUID, req *domain.ChangePasswordRequest) error {
+	user, err := u.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	if user.PasswordHash == nil {
+		return domain.NewAppError(400, "INVALID_PASSWORD", "Kata sandi belum diatur")
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte(req.OldPassword)); err != nil {
+		return domain.NewAppError(400, "INVALID_PASSWORD", "Kata sandi lama tidak sesuai")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	return u.userRepo.UpdatePassword(ctx, userID, string(hash))
+}
