@@ -18,10 +18,20 @@ func NewVoucherHandler(voucherUc *usecase.VoucherUsecase) *VoucherHandler {
 }
 
 func (h *VoucherHandler) CreateCampaign(c *fiber.Ctx) error {
-	eventIDStr := c.Params("eid")
-	eventID, err := uuid.Parse(eventIDStr)
+	mosqueIDStr := c.Params("id")
+	mosqueID, err := uuid.Parse(mosqueIDStr)
 	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID acara tidak valid")
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	var eventID *uuid.UUID
+	eidStr := c.Params("eid")
+	if eidStr != "" {
+		eid, err := uuid.Parse(eidStr)
+		if err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID acara tidak valid")
+		}
+		eventID = &eid
 	}
 
 	var req domain.CreateVoucherCampaignRequest
@@ -29,11 +39,15 @@ func (h *VoucherHandler) CreateCampaign(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
 	}
 
+	if eventID != nil {
+		req.EventID = eventID
+	}
+
 	if err := validator.ValidateStruct(&req); err != nil {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data kampanye voucher tidak valid", err.Error())
 	}
 
-	campaign, err := h.voucherUc.CreateCampaign(c.Context(), eventID, &req)
+	campaign, err := h.voucherUc.CreateCampaign(c.Context(), mosqueID, eventID, &req)
 	if err != nil {
 		return err
 	}
@@ -41,13 +55,41 @@ func (h *VoucherHandler) CreateCampaign(c *fiber.Ctx) error {
 	return response.Created(c, campaign)
 }
 
+func (h *VoucherHandler) ListMosqueCampaigns(c *fiber.Ctx) error {
+	mosqueIDStr := c.Params("id")
+	mosqueID, err := uuid.Parse(mosqueIDStr)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	campaigns, err := h.voucherUc.ListCampaignsByMosque(c.Context(), mosqueID)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, campaigns)
+}
+
 // Flash Claim Engine
 func (h *VoucherHandler) ClaimVoucher(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uuid.UUID)
 	campIDStr := c.Params("id")
-	campID, err := uuid.Parse(campIDStr)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID kampanye voucher tidak valid")
+	var campID uuid.UUID
+	var err error
+
+	if campIDStr != "" {
+		campID, err = uuid.Parse(campIDStr)
+		if err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID kampanye voucher tidak valid")
+		}
+	} else {
+		var body struct {
+			CampaignID uuid.UUID `json:"campaign_id"`
+		}
+		if err := c.BodyParser(&body); err != nil || body.CampaignID == uuid.Nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "campaign_id diperlukan dalam body request")
+		}
+		campID = body.CampaignID
 	}
 
 	res, err := h.voucherUc.FlashClaim(c.Context(), campID, userID)

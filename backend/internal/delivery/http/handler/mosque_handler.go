@@ -1,7 +1,13 @@
 package handler
 
 import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -12,11 +18,106 @@ import (
 )
 
 type MosqueHandler struct {
-	mosqueUc *usecase.MosqueUsecase
+	mosqueUc  *usecase.MosqueUsecase
+	uploadDir string
 }
 
-func NewMosqueHandler(mosqueUc *usecase.MosqueUsecase) *MosqueHandler {
-	return &MosqueHandler{mosqueUc: mosqueUc}
+func NewMosqueHandler(mosqueUc *usecase.MosqueUsecase, uploadDir ...string) *MosqueHandler {
+	dir := "./uploads"
+	if len(uploadDir) > 0 && uploadDir[0] != "" {
+		dir = uploadDir[0]
+	}
+	return &MosqueHandler{
+		mosqueUc:  mosqueUc,
+		uploadDir: dir,
+	}
+}
+
+func (h *MosqueHandler) saveBase64File(dataURI string) (string, error) {
+	parts := strings.SplitN(dataURI, ",", 2)
+	if len(parts) != 2 {
+		return "", fmt.Errorf("format Data URI Base64 tidak valid")
+	}
+
+	header := parts[0]
+	b64Data := parts[1]
+
+	ext := ".pdf"
+	if strings.Contains(header, "image/jpeg") || strings.Contains(header, "image/jpg") {
+		ext = ".jpg"
+	} else if strings.Contains(header, "image/png") {
+		ext = ".png"
+	}
+
+	data, err := base64.StdEncoding.DecodeString(b64Data)
+	if err != nil {
+		return "", err
+	}
+
+	dir := filepath.Join(h.uploadDir, "private", "kyc")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+
+	fileName := fmt.Sprintf("sk_%d%s", time.Now().UnixNano(), ext)
+	filePath := filepath.Join(dir, fileName)
+
+	if err := os.WriteFile(filePath, data, 0644); err != nil {
+		return "", err
+	}
+
+	return filepath.ToSlash(filepath.Join("private", "kyc", fileName)), nil
+}
+
+// UploadFile handles multipart/form-data file uploads for KYC and documents
+func (h *MosqueHandler) UploadFile(c *fiber.Ctx) error {
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		fileHeader, err = c.FormFile("document")
+	}
+	if err != nil {
+		fileHeader, err = c.FormFile("sk_document")
+	}
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Berkas file wajib diunggah pada field 'file'")
+	}
+
+	if fileHeader.Size > 5*1024*1024 {
+		return response.Error(c, fiber.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran berkas maksimal 5 MB")
+	}
+
+	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
+	if ext != ".pdf" && ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_FILE_TYPE", "Format berkas harus PDF, JPG, atau PNG")
+	}
+
+	dir := filepath.Join(h.uploadDir, "private", "kyc")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal menyiapkan direktori penyimpanan berkas")
+	}
+
+	cleanOriginal := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			return r
+		}
+		return '_'
+	}, fileHeader.Filename)
+
+	savedName := fmt.Sprintf("sk_%d_%s", time.Now().UnixNano(), cleanOriginal)
+	destPath := filepath.Join(dir, savedName)
+
+	if err := c.SaveFile(fileHeader, destPath); err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal menyimpan berkas di server: "+err.Error())
+	}
+
+	relPath := filepath.ToSlash(filepath.Join("private", "kyc", savedName))
+	staticURL := "/uploads/" + relPath
+
+	return response.OK(c, fiber.Map{
+		"path":      relPath,
+		"url":       staticURL,
+		"file_name": fileHeader.Filename,
+	})
 }
 
 func (h *MosqueHandler) CreateMosque(c *fiber.Ctx) error {
@@ -24,6 +125,14 @@ func (h *MosqueHandler) CreateMosque(c *fiber.Ctx) error {
 	var req domain.CreateMosqueRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	}
+
+	// Handle Base64 Data URI if sent in SkDocumentURL during onboarding
+	if req.SkDocumentURL != nil && strings.HasPrefix(*req.SkDocumentURL, "data:") {
+		savedRelPath, err := h.saveBase64File(*req.SkDocumentURL)
+		if err == nil {
+			req.SkDocumentURL = &savedRelPath
+		}
 	}
 
 	if err := validator.ValidateStruct(&req); err != nil {
@@ -177,8 +286,57 @@ func (h *MosqueHandler) SubmitVerification(c *fiber.Ctx) error {
 	}
 
 	var req domain.VerificationRequest
-	if err := c.BodyParser(&req); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+
+	contentType := c.Get("Content-Type")
+	if strings.Contains(contentType, "multipart/form-data") {
+		req.DmiNumber = func() *string {
+			v := strings.TrimSpace(c.FormValue("dmi_number"))
+			if v == "" {
+				return nil
+			}
+			return &v
+		}()
+		req.SkDocumentURL = strings.TrimSpace(c.FormValue("sk_document_url"))
+
+		fileHeader, err := c.FormFile("file")
+		if err != nil {
+			fileHeader, _ = c.FormFile("sk_document")
+		}
+		if fileHeader != nil {
+			if fileHeader.Size > 5*1024*1024 {
+				return response.Error(c, fiber.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran berkas maksimal 5 MB")
+			}
+			ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
+			if ext != ".pdf" && ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
+				return response.Error(c, fiber.StatusBadRequest, "INVALID_FILE_TYPE", "Format berkas harus PDF, JPG, atau PNG")
+			}
+			dir := filepath.Join(h.uploadDir, "private", "kyc")
+			_ = os.MkdirAll(dir, 0755)
+			cleanOriginal := strings.Map(func(r rune) rune {
+				if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+					return r
+				}
+				return '_'
+			}, fileHeader.Filename)
+			savedName := fmt.Sprintf("sk_%d_%s", time.Now().UnixNano(), cleanOriginal)
+			destPath := filepath.Join(dir, savedName)
+			if err := c.SaveFile(fileHeader, destPath); err == nil {
+				req.SkDocumentURL = filepath.ToSlash(filepath.Join("private", "kyc", savedName))
+			}
+		}
+	} else {
+		if err := c.BodyParser(&req); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+		}
+	}
+
+	// Handle Base64 Data URI if sent in JSON
+	if strings.HasPrefix(req.SkDocumentURL, "data:") {
+		savedRelPath, err := h.saveBase64File(req.SkDocumentURL)
+		if err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "INVALID_FILE", "Gagal memproses berkas Base64: "+err.Error())
+		}
+		req.SkDocumentURL = savedRelPath
 	}
 
 	if err := validator.ValidateStruct(&req); err != nil {

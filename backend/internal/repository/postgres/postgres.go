@@ -36,6 +36,10 @@ func NewPostgresPool(cfg *config.Config) (*DB, error) {
 		return nil, fmt.Errorf("database ping failed: %w", err)
 	}
 
+	if err := AutoMigrate(ctx, pool); err != nil {
+		return nil, fmt.Errorf("auto-migration failed: %w", err)
+	}
+
 	return &DB{Pool: pool}, nil
 }
 

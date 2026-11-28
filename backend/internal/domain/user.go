@@ -78,6 +78,11 @@ type UpdateProfileRequest struct {
 	LastLng *float64 `json:"last_lng,omitempty"`
 }
 
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password" validate:"required"`
+	NewPassword string `json:"new_password" validate:"required,min=8"`
+}
+
 // UserRepository interface
 type UserRepository interface {
 	Create(ctx context.Context, user *User) error
@@ -86,4 +91,5 @@ type UserRepository interface {
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	Update(ctx context.Context, user *User) error
 	UpdateEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error
+	UpdatePassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 }

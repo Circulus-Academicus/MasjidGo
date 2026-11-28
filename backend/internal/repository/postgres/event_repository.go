@@ -35,18 +35,29 @@ func (r *EventRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Ev
 	query := `
 		SELECT e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status,
 		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at,
-		       (SELECT COUNT(*) FROM event_registrations er WHERE er.event_id = e.id AND er.status != 'canceled') as reg_count
+		       (SELECT COUNT(*) FROM event_registrations er WHERE er.event_id = e.id AND er.status != 'canceled') as reg_count,
+		       vc.id, vc.title, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status
 		FROM events e
 		JOIN mosques m ON m.id = e.mosque_id
+		LEFT JOIN voucher_campaigns vc ON vc.event_id = e.id
 		WHERE e.id = $1
 	`
 	var e domain.Event
 	var m domain.Mosque
 	var regCount int64
+	var vcID *uuid.UUID
+	var vcTitle *string
+	var vcSponsor *string
+	var vcQuotaTotal *int
+	var vcQuotaClaimed *int
+	var vcClaimOpensAt *time.Time
+	var vcStatus *string
+
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&e.ID, &e.MosqueID, &e.Title, &e.Speaker, &e.StartsAt, &e.Quota, &e.Status, &e.ModerationStatus,
 		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt,
-		&regCount)
+		&regCount,
+		&vcID, &vcTitle, &vcSponsor, &vcQuotaTotal, &vcQuotaClaimed, &vcClaimOpensAt, &vcStatus)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
@@ -55,6 +66,23 @@ func (r *EventRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Ev
 	}
 	e.Mosque = &m
 	e.RegisteredCount = int(regCount)
+	if vcID != nil {
+		title := "Kupon Konsumsi Jumat Berkah"
+		if vcTitle != nil && *vcTitle != "" {
+			title = *vcTitle
+		}
+		e.VoucherCampaign = &domain.VoucherCampaign{
+			ID:           *vcID,
+			MosqueID:     e.MosqueID,
+			EventID:      &e.ID,
+			Title:        title,
+			SponsorName:  vcSponsor,
+			QuotaTotal:   *vcQuotaTotal,
+			QuotaClaimed: *vcQuotaClaimed,
+			ClaimOpensAt: *vcClaimOpensAt,
+			Status:       domain.CampaignStatus(*vcStatus),
+		}
+	}
 	return &e, nil
 }
 
@@ -87,9 +115,12 @@ func (r *EventRepository) List(ctx context.Context, filter domain.EventFilter) (
 
 	sb.WriteString(`
 		SELECT e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status,
-		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at,
+		       (SELECT COUNT(*) FROM event_registrations er WHERE er.event_id = e.id AND er.status != 'canceled') as reg_count,
+		       vc.id, vc.title, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status
 		FROM events e
 		JOIN mosques m ON m.id = e.mosque_id
+		LEFT JOIN voucher_campaigns vc ON vc.event_id = e.id
 		WHERE 1=1
 	`)
 
@@ -109,7 +140,7 @@ func (r *EventRepository) List(ctx context.Context, filter domain.EventFilter) (
 		sb.WriteString(fmt.Sprintf(" AND e.moderation_status = $%d", idx))
 		args = append(args, *filter.ModerationStatus)
 		idx++
-	} else {
+	} else if !filter.IncludeRemoved {
 		sb.WriteString(" AND e.moderation_status != 'removed'")
 	}
 
@@ -141,13 +172,42 @@ func (r *EventRepository) List(ctx context.Context, filter domain.EventFilter) (
 	for rows.Next() {
 		var e domain.Event
 		var m domain.Mosque
+		var regCount int64
+		var vcID *uuid.UUID
+		var vcTitle *string
+		var vcSponsor *string
+		var vcQuotaTotal *int
+		var vcQuotaClaimed *int
+		var vcClaimOpensAt *time.Time
+		var vcStatus *string
+
 		err := rows.Scan(
 			&e.ID, &e.MosqueID, &e.Title, &e.Speaker, &e.StartsAt, &e.Quota, &e.Status, &e.ModerationStatus,
-			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
+			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt,
+			&regCount,
+			&vcID, &vcTitle, &vcSponsor, &vcQuotaTotal, &vcQuotaClaimed, &vcClaimOpensAt, &vcStatus)
 		if err != nil {
 			return nil, nil, err
 		}
 		e.Mosque = &m
+		e.RegisteredCount = int(regCount)
+		if vcID != nil {
+			title := "Kupon Konsumsi Jumat Berkah"
+			if vcTitle != nil && *vcTitle != "" {
+				title = *vcTitle
+			}
+			e.VoucherCampaign = &domain.VoucherCampaign{
+				ID:           *vcID,
+				MosqueID:     e.MosqueID,
+				EventID:      &e.ID,
+				Title:        title,
+				SponsorName:  vcSponsor,
+				QuotaTotal:   *vcQuotaTotal,
+				QuotaClaimed: *vcQuotaClaimed,
+				ClaimOpensAt: *vcClaimOpensAt,
+				Status:       domain.CampaignStatus(*vcStatus),
+			}
+		}
 		events = append(events, e)
 	}
 

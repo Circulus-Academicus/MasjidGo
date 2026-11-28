@@ -22,46 +22,81 @@ func NewVoucherRepository(pool *pgxpool.Pool) *VoucherRepository {
 // Campaigns
 func (r *VoucherRepository) CreateCampaign(ctx context.Context, c *domain.VoucherCampaign) error {
 	query := `
-		INSERT INTO voucher_campaigns (id, event_id, sponsor_name, quota_total, quota_claimed, claim_opens_at, status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO voucher_campaigns (id, mosque_id, event_id, title, sponsor_name, quota_total, quota_claimed, claim_opens_at, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	`
 	_, err := r.pool.Exec(ctx, query,
-		c.ID, c.EventID, c.SponsorName, c.QuotaTotal, c.QuotaClaimed, c.ClaimOpensAt, c.Status)
+		c.ID, c.MosqueID, c.EventID, c.Title, c.SponsorName, c.QuotaTotal, c.QuotaClaimed, c.ClaimOpensAt, c.Status)
 	return err
 }
 
 func (r *VoucherRepository) GetCampaignByID(ctx context.Context, id uuid.UUID) (*domain.VoucherCampaign, error) {
 	query := `
-		SELECT vc.id, vc.event_id, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status,
-		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status
+		SELECT vc.id, COALESCE(vc.mosque_id, e.mosque_id), vc.event_id, vc.title, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status,
+		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status,
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
 		FROM voucher_campaigns vc
-		JOIN events e ON e.id = vc.event_id
+		LEFT JOIN events e ON e.id = vc.event_id
+		LEFT JOIN mosques m ON m.id = COALESCE(vc.mosque_id, e.mosque_id)
 		WHERE vc.id = $1
 	`
 	var vc domain.VoucherCampaign
-	var e domain.Event
+	var evID, evMosqueID *uuid.UUID
+	var evTitle, evSpeaker, evStatus, evModStatus *string
+	var evStartsAt *time.Time
+	var evQuota *int
+	var mID *uuid.UUID
+	var mName, mSlug, mAddress, mStatus, mQrisRef *string
+	var mLat, mLng *float64
+	var mCreatedAt *time.Time
+
 	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&vc.ID, &vc.EventID, &vc.SponsorName, &vc.QuotaTotal, &vc.QuotaClaimed, &vc.ClaimOpensAt, &vc.Status,
-		&e.ID, &e.MosqueID, &e.Title, &e.Speaker, &e.StartsAt, &e.Quota, &e.Status, &e.ModerationStatus)
+		&vc.ID, &vc.MosqueID, &vc.EventID, &vc.Title, &vc.SponsorName, &vc.QuotaTotal, &vc.QuotaClaimed, &vc.ClaimOpensAt, &vc.Status,
+		&evID, &evMosqueID, &evTitle, &evSpeaker, &evStartsAt, &evQuota, &evStatus, &evModStatus,
+		&mID, &mName, &mSlug, &mAddress, &mLat, &mLng, &mStatus, &mQrisRef, &mCreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
 		}
 		return nil, err
 	}
-	vc.Event = &e
+	if evID != nil {
+		vc.Event = &domain.Event{
+			ID:               *evID,
+			MosqueID:         *evMosqueID,
+			Title:            *evTitle,
+			Speaker:          *evSpeaker,
+			StartsAt:         *evStartsAt,
+			Quota:            *evQuota,
+			Status:           domain.EventStatus(*evStatus),
+			ModerationStatus: domain.ModerationStatus(*evModStatus),
+		}
+	}
+	if mID != nil {
+		vc.Mosque = &domain.Mosque{
+			ID:        *mID,
+			Name:      *mName,
+			Slug:      *mSlug,
+			Address:   *mAddress,
+			Lat:       *mLat,
+			Lng:       *mLng,
+			Status:    domain.MosqueStatus(*mStatus),
+			QrisRef:   mQrisRef,
+			CreatedAt: *mCreatedAt,
+		}
+	}
 	return &vc, nil
 }
 
 func (r *VoucherRepository) GetCampaignByEventID(ctx context.Context, eventID uuid.UUID) (*domain.VoucherCampaign, error) {
 	query := `
-		SELECT id, event_id, sponsor_name, quota_total, quota_claimed, claim_opens_at, status
+		SELECT id, COALESCE(mosque_id, '00000000-0000-0000-0000-000000000000'::uuid), event_id, title, sponsor_name, quota_total, quota_claimed, claim_opens_at, status
 		FROM voucher_campaigns
 		WHERE event_id = $1
 	`
 	var vc domain.VoucherCampaign
 	err := r.pool.QueryRow(ctx, query, eventID).Scan(
-		&vc.ID, &vc.EventID, &vc.SponsorName, &vc.QuotaTotal, &vc.QuotaClaimed, &vc.ClaimOpensAt, &vc.Status)
+		&vc.ID, &vc.MosqueID, &vc.EventID, &vc.Title, &vc.SponsorName, &vc.QuotaTotal, &vc.QuotaClaimed, &vc.ClaimOpensAt, &vc.Status)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
@@ -69,6 +104,52 @@ func (r *VoucherRepository) GetCampaignByEventID(ctx context.Context, eventID uu
 		return nil, err
 	}
 	return &vc, nil
+}
+
+func (r *VoucherRepository) ListCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]domain.VoucherCampaign, error) {
+	query := `
+		SELECT vc.id, COALESCE(vc.mosque_id, e.mosque_id), vc.event_id, vc.title, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status,
+		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status
+		FROM voucher_campaigns vc
+		LEFT JOIN events e ON e.id = vc.event_id
+		WHERE vc.mosque_id = $1 OR e.mosque_id = $1
+		ORDER BY vc.claim_opens_at DESC
+	`
+	rows, err := r.pool.Query(ctx, query, mosqueID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []domain.VoucherCampaign
+	for rows.Next() {
+		var vc domain.VoucherCampaign
+		var evID, evMosqueID *uuid.UUID
+		var evTitle, evSpeaker, evStatus, evModStatus *string
+		var evStartsAt *time.Time
+		var evQuota *int
+
+		err := rows.Scan(
+			&vc.ID, &vc.MosqueID, &vc.EventID, &vc.Title, &vc.SponsorName, &vc.QuotaTotal, &vc.QuotaClaimed, &vc.ClaimOpensAt, &vc.Status,
+			&evID, &evMosqueID, &evTitle, &evSpeaker, &evStartsAt, &evQuota, &evStatus, &evModStatus)
+		if err != nil {
+			return nil, err
+		}
+		if evID != nil {
+			vc.Event = &domain.Event{
+				ID:               *evID,
+				MosqueID:         *evMosqueID,
+				Title:            *evTitle,
+				Speaker:          *evSpeaker,
+				StartsAt:         *evStartsAt,
+				Quota:            *evQuota,
+				Status:           domain.EventStatus(*evStatus),
+				ModerationStatus: domain.ModerationStatus(*evModStatus),
+			}
+		}
+		list = append(list, vc)
+	}
+	return list, nil
 }
 
 func (r *VoucherRepository) UpdateCampaignStatus(ctx context.Context, id uuid.UUID, status domain.CampaignStatus) error {
@@ -130,10 +211,11 @@ func (r *VoucherRepository) CreateClaim(ctx context.Context, cl *domain.VoucherC
 func (r *VoucherRepository) GetClaimByID(ctx context.Context, id uuid.UUID) (*domain.VoucherClaim, error) {
 	query := `
 		SELECT vc.id, vc.campaign_id, vc.user_id, vc.voucher_secret, vc.status, vc.redeemed_by, vc.redeemed_at,
-		       camp.id, camp.event_id, camp.sponsor_name, camp.quota_total, camp.quota_claimed, camp.claim_opens_at, camp.status,
+		       camp.id, COALESCE(camp.mosque_id, e.mosque_id, '00000000-0000-0000-0000-000000000000'::uuid), camp.event_id, camp.title, camp.sponsor_name, camp.quota_total, camp.quota_claimed, camp.claim_opens_at, camp.status,
 		       u.id, u.name, u.phone
 		FROM voucher_claims vc
 		JOIN voucher_campaigns camp ON camp.id = vc.campaign_id
+		LEFT JOIN events e ON e.id = camp.event_id
 		JOIN users u ON u.id = vc.user_id
 		WHERE vc.id = $1
 	`
@@ -142,7 +224,7 @@ func (r *VoucherRepository) GetClaimByID(ctx context.Context, id uuid.UUID) (*do
 	var u domain.User
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&cl.ID, &cl.CampaignID, &cl.UserID, &cl.VoucherSecret, &cl.Status, &cl.RedeemedBy, &cl.RedeemedAt,
-		&camp.ID, &camp.EventID, &camp.SponsorName, &camp.QuotaTotal, &camp.QuotaClaimed, &camp.ClaimOpensAt, &camp.Status,
+		&camp.ID, &camp.MosqueID, &camp.EventID, &camp.Title, &camp.SponsorName, &camp.QuotaTotal, &camp.QuotaClaimed, &camp.ClaimOpensAt, &camp.Status,
 		&u.ID, &u.Name, &u.Phone)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -209,11 +291,13 @@ func (r *VoucherRepository) UpdateClaimRedeemed(ctx context.Context, id uuid.UUI
 func (r *VoucherRepository) ListClaimsByUser(ctx context.Context, userID uuid.UUID) ([]domain.VoucherClaim, error) {
 	query := `
 		SELECT vc.id, vc.campaign_id, vc.user_id, vc.voucher_secret, vc.status, vc.redeemed_by, vc.redeemed_at,
-		       camp.id, camp.event_id, camp.sponsor_name, camp.quota_total, camp.quota_claimed, camp.claim_opens_at, camp.status,
-		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status
+		       camp.id, COALESCE(camp.mosque_id, e.mosque_id, '00000000-0000-0000-0000-000000000000'::uuid), camp.event_id, camp.title, camp.sponsor_name, camp.quota_total, camp.quota_claimed, camp.claim_opens_at, camp.status,
+		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status,
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
 		FROM voucher_claims vc
 		JOIN voucher_campaigns camp ON camp.id = vc.campaign_id
-		JOIN events e ON e.id = camp.event_id
+		LEFT JOIN events e ON e.id = camp.event_id
+		LEFT JOIN mosques m ON m.id = COALESCE(camp.mosque_id, e.mosque_id)
 		WHERE vc.user_id = $1
 		ORDER BY camp.claim_opens_at DESC
 	`
@@ -227,15 +311,48 @@ func (r *VoucherRepository) ListClaimsByUser(ctx context.Context, userID uuid.UU
 	for rows.Next() {
 		var cl domain.VoucherClaim
 		var camp domain.VoucherCampaign
-		var e domain.Event
+		var evID, evMosqueID *uuid.UUID
+		var evTitle, evSpeaker, evStatus, evModStatus *string
+		var evStartsAt *time.Time
+		var evQuota *int
+		var mID *uuid.UUID
+		var mName, mSlug, mAddress, mStatus, mQrisRef *string
+		var mLat, mLng *float64
+		var mCreatedAt *time.Time
+
 		err := rows.Scan(
 			&cl.ID, &cl.CampaignID, &cl.UserID, &cl.VoucherSecret, &cl.Status, &cl.RedeemedBy, &cl.RedeemedAt,
-			&camp.ID, &camp.EventID, &camp.SponsorName, &camp.QuotaTotal, &camp.QuotaClaimed, &camp.ClaimOpensAt, &camp.Status,
-			&e.ID, &e.MosqueID, &e.Title, &e.Speaker, &e.StartsAt, &e.Quota, &e.Status, &e.ModerationStatus)
+			&camp.ID, &camp.MosqueID, &camp.EventID, &camp.Title, &camp.SponsorName, &camp.QuotaTotal, &camp.QuotaClaimed, &camp.ClaimOpensAt, &camp.Status,
+			&evID, &evMosqueID, &evTitle, &evSpeaker, &evStartsAt, &evQuota, &evStatus, &evModStatus,
+			&mID, &mName, &mSlug, &mAddress, &mLat, &mLng, &mStatus, &mQrisRef, &mCreatedAt)
 		if err != nil {
 			return nil, err
 		}
-		camp.Event = &e
+		if evID != nil {
+			camp.Event = &domain.Event{
+				ID:               *evID,
+				MosqueID:         *evMosqueID,
+				Title:            *evTitle,
+				Speaker:          *evSpeaker,
+				StartsAt:         *evStartsAt,
+				Quota:            *evQuota,
+				Status:           domain.EventStatus(*evStatus),
+				ModerationStatus: domain.ModerationStatus(*evModStatus),
+			}
+		}
+		if mID != nil {
+			camp.Mosque = &domain.Mosque{
+				ID:        *mID,
+				Name:      *mName,
+				Slug:      *mSlug,
+				Address:   *mAddress,
+				Lat:       *mLat,
+				Lng:       *mLng,
+				Status:    domain.MosqueStatus(*mStatus),
+				QrisRef:   mQrisRef,
+				CreatedAt: *mCreatedAt,
+			}
+		}
 		cl.Campaign = &camp
 		claims = append(claims, cl)
 	}

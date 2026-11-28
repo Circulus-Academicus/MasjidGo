@@ -30,7 +30,24 @@ func NewVoucherUsecase(
 	}
 }
 
-func (u *VoucherUsecase) CreateCampaign(ctx context.Context, eventID uuid.UUID, req *domain.CreateVoucherCampaignRequest) (*domain.VoucherCampaign, error) {
+func (u *VoucherUsecase) CreateCampaign(ctx context.Context, mosqueID uuid.UUID, eventID *uuid.UUID, req *domain.CreateVoucherCampaignRequest) (*domain.VoucherCampaign, error) {
+	if eventID == nil && req.EventID != nil {
+		eventID = req.EventID
+	}
+	if eventID != nil && *eventID == uuid.Nil {
+		eventID = nil
+	}
+
+	if eventID != nil {
+		ev, err := u.eventRepo.GetByID(ctx, *eventID)
+		if err != nil {
+			return nil, domain.NewAppError(404, "EVENT_NOT_FOUND", "Sesi kajian tidak ditemukan")
+		}
+		if ev.MosqueID != mosqueID {
+			return nil, domain.NewAppError(400, "INVALID_EVENT", "Sesi kajian tidak sesuai dengan masjid ini")
+		}
+	}
+
 	campaignID, err := uuid.NewV7()
 	if err != nil {
 		return nil, err
@@ -47,6 +64,8 @@ func (u *VoucherUsecase) CreateCampaign(ctx context.Context, eventID uuid.UUID, 
 	opensAt := time.Now().Add(-1 * time.Minute)
 	if req.ClaimOpensAt != nil {
 		opensAt = *req.ClaimOpensAt
+	} else if req.ClaimOpenAt != nil {
+		opensAt = *req.ClaimOpenAt
 	}
 
 	status := domain.CampaignStatusOpen
@@ -54,9 +73,16 @@ func (u *VoucherUsecase) CreateCampaign(ctx context.Context, eventID uuid.UUID, 
 		status = domain.CampaignStatusScheduled
 	}
 
+	title := req.Title
+	if title == "" {
+		title = "Kupon Konsumsi Jumat Berkah"
+	}
+
 	campaign := &domain.VoucherCampaign{
 		ID:           campaignID,
+		MosqueID:     mosqueID,
 		EventID:      eventID,
+		Title:        title,
 		SponsorName:  req.SponsorName,
 		QuotaTotal:   quota,
 		QuotaClaimed: 0,
@@ -74,6 +100,10 @@ func (u *VoucherUsecase) CreateCampaign(ctx context.Context, eventID uuid.UUID, 
 	}
 
 	return campaign, nil
+}
+
+func (u *VoucherUsecase) ListCampaignsByMosque(ctx context.Context, mosqueID uuid.UUID) ([]domain.VoucherCampaign, error) {
+	return u.voucherRepo.ListCampaignsByMosqueID(ctx, mosqueID)
 }
 
 func (u *VoucherUsecase) GetCampaign(ctx context.Context, id uuid.UUID) (*domain.VoucherCampaign, error) {
