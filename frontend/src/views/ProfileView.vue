@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+import AppLayout from '@/components/layout/AppLayout.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import PageBanner from '@/components/ui/PageBanner.vue'
+import type { IconName } from '@/components/ui/icons'
+import ProfileIdentityCard from '@/components/jamaah/profile/ProfileIdentityCard.vue'
+import MosqueApplicationCard from '@/components/jamaah/profile/MosqueApplicationCard.vue'
+import ProfileMenuList, { type SettingKey } from '@/components/jamaah/profile/ProfileMenuList.vue'
+import ProfileSettingModal from '@/components/jamaah/profile/ProfileSettingModal.vue'
+import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
+import { useTicketStore } from '@/stores/tickets'
+
+const router = useRouter()
+const { show } = useToast()
+const ticketStore = useTicketStore()
+
+ticketStore.ensureLoaded()
+
+const auth = useAuthStore()
+const profile = computed(() => auth.profile)
+const activeModal = ref<SettingKey | null>(null)
+
+const stats = computed<{ label: string; value: number | string; icon: IconName; amber?: boolean }[]>(() => [
+  { label: 'Kajian diikuti', value: profile.value.stats.kajian, icon: 'bookOpen' },
+  {
+    label: 'Tiket aktif',
+    value: ticketStore.status === 'success' ? ticketStore.activeCount : '–',
+    icon: 'ticket',
+  },
+  { label: 'Program donasi', value: profile.value.stats.donasi, icon: 'wallet', amber: true },
+])
+
+function handleSaveProfile(payload: { name: string; phone: string; city: string }) {
+  if (!payload.name.trim()) {
+    show('Nama tidak boleh kosong ya.', 'warning')
+    return
+  }
+
+  auth.updateProfile({
+    name: payload.name.trim(),
+    phone: payload.phone.trim() || profile.value.phone,
+    city: payload.city.trim() || profile.value.city,
+  })
+
+  activeModal.value = null
+  show('Perubahan profil berhasil disimpan.', 'success')
+}
+
+function handleSaveNotifications() {
+  activeModal.value = null
+  show('Pengaturan notifikasi disimpan.', 'success')
+}
+
+function handleLogout() {
+  auth.logout()
+  show('Kamu sudah keluar dari akun.', 'info')
+  router.push('/')
+}
+</script>
+
+<template>
+  <AppLayout>
+    <div class="space-y-6">
+      <!-- Header -->
+      <PageBanner
+        badge="Akun Jamaah"
+        title="Profil saya"
+        description="Kelola info akun, riwayat aktivitas, dan pengingatmu."
+      >
+        <template #actions>
+          <button
+            type="button"
+            class="btn btn-outline btn-md w-fit border-white bg-white text-primary-dark hover:bg-primary-soft"
+            @click="activeModal = 'edit'"
+          >
+            <AppIcon name="settings" :size="16" />
+            Ubah profil
+          </button>
+        </template>
+      </PageBanner>
+
+      <div class="grid gap-5 lg:grid-cols-3 lg:items-start">
+        <ProfileIdentityCard
+          :name="profile.name"
+          :email="profile.email"
+          :phone="profile.phone"
+          :city="profile.city"
+          :joined-at="profile.joinedAt"
+        />
+
+        <div class="space-y-5 lg:col-span-2">
+          <div class="grid grid-cols-3 gap-3">
+            <div
+              v-for="stat in stats"
+              :key="stat.label"
+              class="card p-4"
+              :class="stat.amber ? 'border-secondary/25' : 'border-primary-muted'"
+            >
+              <span
+                class="flex h-8 w-8 items-center justify-center rounded-lg"
+                :class="stat.amber ? 'bg-secondary-soft text-secondary' : 'bg-primary-soft text-primary-dark'"
+              >
+                <AppIcon :name="stat.icon" :size="16" />
+              </span>
+              <p
+                class="mt-3 text-2xl font-extrabold"
+                :class="stat.amber ? 'text-secondary' : 'text-primary-dark'"
+              >
+                {{ stat.value }}
+              </p>
+              <p class="text-[11px] leading-tight text-text-muted">{{ stat.label }}</p>
+            </div>
+          </div>
+
+          <MosqueApplicationCard />
+
+          <ProfileMenuList @select="activeModal = $event" @logout="handleLogout" />
+        </div>
+      </div>
+
+      <ProfileSettingModal
+        :active-key="activeModal"
+        :profile="{ name: profile.name, phone: profile.phone, city: profile.city }"
+        @close="activeModal = null"
+        @save-profile="handleSaveProfile"
+        @save-notifications="handleSaveNotifications"
+      />
+    </div>
+  </AppLayout>
+</template>
