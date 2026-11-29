@@ -1,35 +1,185 @@
+@import 'tailwindcss';
 @import './base.css';
 
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+  min-height: 100vh;
+  width: 100%;
 }
 
-a,
-.green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
-}
-
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
-}
-
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
+@layer components {
+  /* ---------------------------------------------------------------------------
+   * Animasi
+   * ------------------------------------------------------------------------- */
+  .modal-panel {
+    animation: modal-in 200ms ease-out;
   }
 
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.99);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Permukaan / kartu
+   * ------------------------------------------------------------------------- */
+  .card {
+    @apply rounded-xl border border-border bg-surface;
+  }
+
+  .card-hover {
+    @apply transition duration-200 hover:border-primary-muted hover:shadow-card;
+  }
+
+  .card-pad {
+    @apply p-5 sm:p-6;
+  }
+
+  .surface-muted {
+    @apply rounded-lg bg-surface-muted;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Tombol
+   * ------------------------------------------------------------------------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-200 disabled:pointer-events-none disabled:opacity-60;
+  }
+
+  .btn-sm {
+    @apply min-h-9 px-3.5 text-xs;
+  }
+
+  .btn-md {
+    @apply min-h-11 px-4 text-sm;
+  }
+
+  .btn-lg {
+    @apply min-h-12 px-5 text-sm sm:text-base;
+  }
+
+  .btn-icon {
+    @apply h-10 w-10 shrink-0 rounded-full p-0;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-primary-hover active:bg-primary-dark;
+  }
+
+  .btn-secondary {
+    @apply bg-primary-soft text-primary hover:bg-primary-muted;
+  }
+
+  .btn-outline {
+    @apply border border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text;
+  }
+
+  .btn-ghost {
+    @apply text-text-secondary hover:bg-surface-muted hover:text-text;
+  }
+
+  .btn-white {
+    @apply bg-white text-primary hover:bg-primary-soft;
+  }
+
+  .btn-danger {
+    @apply bg-danger-soft text-danger hover:bg-red-200;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Form
+   * ------------------------------------------------------------------------- */
+  .field-label {
+    @apply mb-2 block text-sm font-semibold text-text-secondary;
+  }
+
+  .input {
+    @apply min-h-11 w-full rounded-lg border border-border bg-surface px-4 text-sm text-text transition placeholder:text-text-muted focus:border-primary focus:ring-4 focus:ring-primary/10;
+  }
+
+  .select {
+    @apply min-h-11 w-full appearance-none rounded-lg border border-border bg-surface bg-[length:18px] bg-[right_0.9rem_center] bg-no-repeat px-4 pr-10 text-sm font-medium text-text-secondary transition focus:border-primary focus:ring-4 focus:ring-primary/10;
+  }
+
+  .input-icon {
+    @apply flex min-h-11 items-center gap-3 rounded-lg border border-border bg-surface px-4 transition focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Chip / filter
+   * ------------------------------------------------------------------------- */
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition hover:border-primary-muted hover:text-primary;
+  }
+
+  .chip-active {
+    @apply border-primary bg-primary text-white hover:text-white;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Badge / label status
+   * ------------------------------------------------------------------------- */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap;
+  }
+
+  .badge-primary {
+    @apply bg-primary-soft text-primary;
+  }
+
+  .badge-secondary {
+    @apply bg-secondary-soft text-secondary;
+  }
+
+  .badge-neutral {
+    @apply bg-surface-muted text-text-secondary;
+  }
+
+  .badge-danger {
+    @apply bg-danger-soft text-danger;
+  }
+
+  .badge-info {
+    @apply bg-info-soft text-info;
+  }
+
+  .badge-on-primary {
+    @apply bg-white/15 text-white;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Tipografi pendukung
+   * ------------------------------------------------------------------------- */
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] text-primary uppercase;
+  }
+
+  .link-more {
+    @apply inline-flex items-center gap-1 text-sm font-semibold text-primary transition hover:text-primary-hover;
+  }
+
+  .meta-text {
+    @apply text-xs text-text-muted;
+  }
+
+  /* ---------------------------------------------------------------------------
+   * Callout informasi
+   * ------------------------------------------------------------------------- */
+  .callout {
+    @apply flex items-start gap-3 rounded-xl border border-border bg-surface p-4 text-sm leading-relaxed text-text-secondary;
+  }
+
+  .callout-primary {
+    @apply border-primary-muted bg-primary-soft text-primary-dark;
+  }
+
+  .callout-warning {
+    @apply border-secondary/25 bg-secondary-soft text-secondary;
   }
 }
