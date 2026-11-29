@@ -1,0 +1,43 @@
+meta {
+  name: Register Takmir
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  const ts = Date.now();
+  const suffix = String(ts).slice(-8);
+  const email = "takmir." + ts + "@masjidgo.test";
+  const phone = "+62812" + suffix;
+  bru.setVar("takmirEmail", email);
+  bru.setVar("takmirPhone", phone);
+  bru.setEnvVar("takmirEmail", email);
+  bru.setEnvVar("takmirPhone", phone);
+}
+
+body:json {
+  {
+    "name": "Takmir Uji",
+    "phone": "{{takmirPhone}}",
+    "email": "{{takmirEmail}}",
+    "password": "password123"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.data) {
+    if (res.body.data.user_id) bru.setEnvVar("takmirId", res.body.data.user_id);
+    if (res.body.data.dev_token) bru.setEnvVar("verifyToken", res.body.data.dev_token);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.user_id: isDefined
+}

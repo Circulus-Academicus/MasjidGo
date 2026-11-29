@@ -1,0 +1,27 @@
+meta {
+  name: Invite Registered Member
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/members
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "phone": "{{jamaahPhone}}",
+    "member_role": "committee"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.member_role: eq committee
+}

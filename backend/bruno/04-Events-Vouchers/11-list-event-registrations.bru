@@ -1,0 +1,20 @@
+meta {
+  name: List Event Registrations (Takmir)
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/events/{{eventId}}/registrations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}

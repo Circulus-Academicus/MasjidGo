@@ -1,0 +1,38 @@
+meta {
+  name: Create Voucher Campaign
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/events/{{eventId}}/voucher-campaign
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "sponsor_name": "Sponsor Berkah",
+    "quota_total": 50,
+    "claim_opens_at": "2026-01-01T00:00:00Z"
+  }
+}
+
+vars:post-response {
+  campaignId: res.body.data.id
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.id) {
+    bru.setEnvVar("campaignId", res.body.data.id);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.id: isDefined
+}

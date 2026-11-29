@@ -1,0 +1,8 @@
+BEGIN;
+
+DROP INDEX IF EXISTS users_email_idx;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_auth_req_chk;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_uq;
+ALTER TABLE users DROP COLUMN IF EXISTS email_verified_at;
+
+COMMIT;

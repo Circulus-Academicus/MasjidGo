@@ -1,0 +1,51 @@
+meta {
+  name: Create Donation (QRIS)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/donations
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+headers {
+  Idempotency-Key: {{donationIdempotencyKey}}
+}
+
+script:pre-request {
+  const key = "key-" + Date.now();
+  bru.setVar("donationIdempotencyKey", key);
+  bru.setEnvVar("donationIdempotencyKey", key);
+}
+
+body:json {
+  {
+    "campaign_id": "{{donCampId}}",
+    "amount": 50000,
+    "channel": "qris"
+  }
+}
+
+vars:post-response {
+  donationId: res.body.data.donation_id
+  gatewayRef: res.body.data.gateway_ref
+}
+
+script:post-response {
+  if (res.body && res.body.data) {
+    bru.setEnvVar("donationId", res.body.data.donation_id);
+    bru.setEnvVar("gatewayRef", res.body.data.gateway_ref);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.donation_id: isDefined
+  res.body.data.qr_string: isDefined
+}

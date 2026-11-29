@@ -1,0 +1,26 @@
+meta {
+  name: Create Reversal Entry
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/ledger/{{expenseLedgerId}}/reversal
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "note": "Koreksi salah nominal nota"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.source: eq reversal
+}

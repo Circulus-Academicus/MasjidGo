@@ -1,0 +1,26 @@
+meta {
+  name: Standalone Checkin
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/scan/checkin
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "token": "{{ticketToken}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: isDefined
+}

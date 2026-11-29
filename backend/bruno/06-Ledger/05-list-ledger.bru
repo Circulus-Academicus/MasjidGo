@@ -1,0 +1,27 @@
+meta {
+  name: List Mosque Ledger (Takmir)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/ledger
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.entries && res.body.data.entries.length > 0) {
+    bru.setEnvVar("expenseLedgerId", res.body.data.entries[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.summary: isDefined
+  res.body.data.entries: isDefined
+}

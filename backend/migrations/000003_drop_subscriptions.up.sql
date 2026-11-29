@@ -1,0 +1,7 @@
+BEGIN;
+
+DROP INDEX IF EXISTS subscriptions_one_live_uq;
+DROP TABLE IF EXISTS subscriptions CASCADE;
+DROP TABLE IF EXISTS plans CASCADE;
+
+COMMIT;

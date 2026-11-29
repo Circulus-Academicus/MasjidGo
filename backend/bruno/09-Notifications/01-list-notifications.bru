@@ -1,0 +1,21 @@
+meta {
+  name: List User Notifications
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me/notifications
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.notifications: isDefined
+  res.body.data.unread_count: isDefined
+}

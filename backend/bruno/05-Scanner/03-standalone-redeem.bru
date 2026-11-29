@@ -1,0 +1,25 @@
+meta {
+  name: Standalone Redeem
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/scan/redeem
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "token": "{{voucherToken}}"
+  }
+}
+
+assert {
+  res.status: in [200, 409]
+}

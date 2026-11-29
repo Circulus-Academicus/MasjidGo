@@ -1,0 +1,30 @@
+meta {
+  name: Get Dynamic Ticket QR
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/registrations/{{regId}}/qr
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+vars:post-response {
+  ticketToken: res.body.data.token
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.token) {
+    bru.setEnvVar("ticketToken", res.body.data.token);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.token: isDefined
+}

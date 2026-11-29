@@ -1,0 +1,20 @@
+meta {
+  name: Get Profile Me
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: isDefined
+}

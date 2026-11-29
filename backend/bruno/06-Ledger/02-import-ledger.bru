@@ -1,0 +1,24 @@
+meta {
+  name: Bulk Import Excel Ledger
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/ledger/import
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:multipart-form {
+  file: @file(06-Ledger/Template_Buku_Kas_MasjidGo.xlsx)
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.total_imported: isDefined
+}
