@@ -1,0 +1,21 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.gitattributes
+.vscode
+.idea
+*.log
+.eslintcache
+*.tsbuildinfo
+
+# Variabel lingkungan diberikan lewat --build-arg, bukan lewat berkas.
+.env
+.env.*
+!.env.example
+
+Dockerfile
+.dockerignore
+README.md
+REVISI.md
