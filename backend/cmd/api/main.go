@@ -121,7 +121,7 @@ func main() {
 
 	app.Use(recover.New())
 	app.Use(logger.New())
-	app.Use(middleware.NewCORS())
+	app.Use(middleware.NewCORS(cfg.FrontendURL))
 
 	// Static files for uploads
 	app.Static("/uploads", cfg.UploadDir)

@@ -13,7 +13,9 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 # Variabel VITE_* tertanam ke hasil build, jadi harus diberikan saat build:
-#   docker build --build-arg VITE_TAKMIR_URL=https://takmir.example.com .
+#   docker build --build-arg VITE_API_BASE_URL=http://localhost:8080/api/v1 --build-arg VITE_TAKMIR_URL=https://takmir.example.com .
+ARG VITE_API_BASE_URL="http://localhost:8080/api/v1"
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ARG VITE_TAKMIR_URL=""
 ENV VITE_TAKMIR_URL=$VITE_TAKMIR_URL
 

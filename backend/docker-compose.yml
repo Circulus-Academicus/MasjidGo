@@ -49,6 +49,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       BASE_URL: ${BASE_URL:-http://localhost:8081}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
+      SYSTEM_USER_ID: ${SYSTEM_USER_ID:-00000000-0000-7000-8000-000000000001}
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_USER: ${DB_USER:-appuser}
