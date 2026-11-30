@@ -1,0 +1,15 @@
+# dependencies & build
+node_modules/
+dist/
+
+# env & secrets (jangan pernah di-commit)
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
