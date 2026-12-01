@@ -13,6 +13,7 @@ import {
   getSafeRedirect,
   isValidEmail,
   isValidNewPassword,
+  isValidPhone,
 } from '@/utils/validators'
 
 const route = useRoute()
@@ -23,6 +24,7 @@ const { show } = useToast()
 const form = reactive({
   name: '',
   email: '',
+  phone: '',
   password: '',
   confirmPassword: '',
   agreeToTerms: false,
@@ -33,6 +35,7 @@ const errorMessage = ref('')
 
 const isNameValid = computed(() => form.name.trim().length >= 3)
 const isEmailValid = computed(() => isValidEmail(form.email))
+const isPhoneValid = computed(() => isValidPhone(form.phone))
 const isPasswordValid = computed(() => isValidNewPassword(form.password))
 const passwordsMatch = computed(
   () => form.confirmPassword.length > 0 && form.password === form.confirmPassword,
@@ -41,6 +44,7 @@ const canSubmit = computed(
   () =>
     isNameValid.value &&
     isEmailValid.value &&
+    isPhoneValid.value &&
     isPasswordValid.value &&
     passwordsMatch.value &&
     form.agreeToTerms &&
@@ -65,6 +69,7 @@ async function submitRegister() {
   const result = await auth.register({
     name: form.name.trim(),
     email: form.email.trim(),
+    phone: form.phone.trim(),
     password: form.password,
   })
 
@@ -105,6 +110,17 @@ async function submitRegister() {
         autocomplete="email"
         placeholder="nama@email.com"
         :error="form.email && !isEmailValid ? 'Format email belum valid.' : undefined"
+      />
+
+      <BaseInput
+        id="register-phone"
+        v-model="form.phone"
+        type="tel"
+        label="Nomor HP / WhatsApp"
+        icon="phone"
+        autocomplete="tel"
+        placeholder="08123456789"
+        :error="form.phone && !isPhoneValid ? 'Format nomor HP belum valid.' : undefined"
       />
 
       <PasswordInput

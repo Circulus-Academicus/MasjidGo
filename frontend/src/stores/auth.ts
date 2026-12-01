@@ -2,12 +2,16 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { guestProfile } from '@/mocks/profile'
+import { clearAuthTokens, getStoredAccessToken } from '@/services/apiClient'
 import {
   changePasswordRequest,
+  fetchMeProfile,
   forgotPasswordRequest,
   loginRequest,
+  logoutRequest,
   registerRequest,
   resetPasswordRequest,
+  updateMeProfile,
 } from '@/services/authService'
 import type { ServiceResult } from '@/services/shared'
 import type { JamaahProfile } from '@/types/jamaah'
@@ -104,7 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
     password: string,
     rememberMe: boolean,
   ): Promise<ServiceResult<JamaahProfile>> {
-    const result = await loginRequest(email, password)
+    const result = await loginRequest(email, password, rememberMe)
 
     if (result.ok) startSession(result.data, rememberMe)
 
@@ -114,6 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function register(input: {
     name: string
     email: string
+    phone?: string
     password: string
   }): Promise<ServiceResult<JamaahProfile>> {
     const result = await registerRequest(input)
@@ -123,18 +128,41 @@ export const useAuthStore = defineStore('auth', () => {
     return result
   }
 
+  async function refreshProfile(): Promise<void> {
+    if (!getStoredAccessToken()) return
+
+    const result = await fetchMeProfile()
+    if (result.ok) {
+      startSession(result.data, remember.value)
+    }
+  }
+
+  if (getStoredAccessToken()) {
+    void refreshProfile()
+  }
+
   function logout() {
     user.value = null
     clearSession()
+    clearAuthTokens()
+    void logoutRequest()
   }
 
-  function updateProfile(patch: Pick<JamaahProfile, 'name' | 'phone' | 'city'>) {
+  async function updateProfile(patch: Pick<JamaahProfile, 'name' | 'phone' | 'city'>) {
     if (!user.value) return
 
     const next = { ...user.value, ...patch }
-
     user.value = next
     writeSession(next, remember.value)
+
+    if (getStoredAccessToken()) {
+      const result = await updateMeProfile(patch)
+      if (result.ok) {
+        const merged = { ...result.data, city: patch.city || result.data.city }
+        user.value = merged
+        writeSession(merged, remember.value)
+      }
+    }
   }
 
   function changePassword(currentPassword: string, newPassword: string) {
@@ -155,6 +183,7 @@ export const useAuthStore = defineStore('auth', () => {
     profile,
     login,
     register,
+    refreshProfile,
     logout,
     updateProfile,
     changePassword,

@@ -2,6 +2,7 @@ import { fail, ok, type ServiceResult } from '@/services/shared'
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8080/api/v1'
 const ACCESS_TOKEN_KEY = 'masjidgo:access_token'
+const REFRESH_TOKEN_KEY = 'masjidgo:refresh_token'
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(
   /\/+$/,
@@ -13,6 +14,7 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers'>
   headers?: Record<string, string>
   token?: string | null
   idempotencyKey?: string
+  skipRefresh?: boolean
 }
 
 interface ApiSuccessEnvelope<T> {
@@ -28,38 +30,110 @@ interface ApiErrorEnvelope {
   }
 }
 
-export function getStoredAccessToken(): string | null {
+function readToken(key: string): string | null {
   if (typeof window === 'undefined') return null
 
   try {
-    return (
-      window.localStorage.getItem(ACCESS_TOKEN_KEY) ??
-      window.sessionStorage.getItem(ACCESS_TOKEN_KEY)
-    )
+    return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key)
   } catch {
     return null
   }
 }
 
-export function setStoredAccessToken(token: string | null, persistLong = true): void {
+function writeToken(key: string, token: string | null, persistLong = true): void {
   if (typeof window === 'undefined') return
 
   try {
-    window.localStorage.removeItem(ACCESS_TOKEN_KEY)
-    window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+    window.localStorage.removeItem(key)
+    window.sessionStorage.removeItem(key)
 
     if (token) {
       const storage = persistLong ? window.localStorage : window.sessionStorage
-      storage.setItem(ACCESS_TOKEN_KEY, token)
+      storage.setItem(key, token)
     }
   } catch {
     // Abaikan bila penyimpanan peramban diblokir.
   }
 }
 
+export function getStoredAccessToken(): string | null {
+  return readToken(ACCESS_TOKEN_KEY)
+}
+
+export function setStoredAccessToken(token: string | null, persistLong = true): void {
+  writeToken(ACCESS_TOKEN_KEY, token, persistLong)
+}
+
+export function getStoredRefreshToken(): string | null {
+  return readToken(REFRESH_TOKEN_KEY)
+}
+
+export function setStoredRefreshToken(token: string | null, persistLong = true): void {
+  writeToken(REFRESH_TOKEN_KEY, token, persistLong)
+}
+
+export function clearAuthTokens(): void {
+  writeToken(ACCESS_TOKEN_KEY, null)
+  writeToken(REFRESH_TOKEN_KEY, null)
+}
+
 export function buildApiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   return `${API_BASE_URL}${normalizedPath}`
+}
+
+let refreshInFlight: Promise<string | null> | null = null
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight
+
+  const refreshToken = getStoredRefreshToken()
+  if (!refreshToken) return null
+
+  const persistLong =
+    typeof window !== 'undefined' && window.localStorage.getItem(REFRESH_TOKEN_KEY) !== null
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(buildApiUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      })
+
+      if (!response.ok) {
+        clearAuthTokens()
+        return null
+      }
+
+      const payload = (await response.json()) as ApiSuccessEnvelope<{
+        access_token?: string
+        refresh_token?: string
+      }>
+      const nextAccess = payload?.data?.access_token
+      const nextRefresh = payload?.data?.refresh_token
+
+      if (!nextAccess) {
+        clearAuthTokens()
+        return null
+      }
+
+      setStoredAccessToken(nextAccess, persistLong)
+      if (nextRefresh) {
+        setStoredRefreshToken(nextRefresh, persistLong)
+      }
+      return nextAccess
+    } catch {
+      return null
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+
+  return refreshInFlight
 }
 
 /**
@@ -70,7 +144,7 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ServiceResult<T>> {
-  const { body, headers = {}, token, idempotencyKey, ...rest } = options
+  const { body, headers = {}, token, idempotencyKey, skipRefresh = false, ...rest } = options
   const requestHeaders: Record<string, string> = {
     Accept: 'application/json',
     ...headers,
@@ -94,11 +168,28 @@ export async function apiRequest<T>(
   }
 
   try {
-    const response = await fetch(buildApiUrl(path), {
+    let response = await fetch(buildApiUrl(path), {
       ...rest,
       headers: requestHeaders,
       body: serializedBody,
     })
+
+    if (
+      response.status === 401 &&
+      !skipRefresh &&
+      token === undefined &&
+      !path.startsWith('/auth/')
+    ) {
+      const nextToken = await refreshAccessToken()
+      if (nextToken) {
+        requestHeaders.Authorization = `Bearer ${nextToken}`
+        response = await fetch(buildApiUrl(path), {
+          ...rest,
+          headers: requestHeaders,
+          body: serializedBody,
+        })
+      }
+    }
 
     const contentType = response.headers.get('content-type') ?? ''
     const isJson = contentType.includes('application/json')

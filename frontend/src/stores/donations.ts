@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 
 import { useLoadState } from '@/composables/useLoadState'
 import { fetchDonations } from '@/services/donationService'
-import type { Donation } from '@/types/jamaah'
+import type { Donation, EntityId } from '@/types/jamaah'
 
 /** Program donasi. Panggil `ensureLoaded()` di halaman yang membutuhkannya. */
 export const useDonationStore = defineStore('donations', () => {
@@ -18,8 +18,8 @@ export const useDonationStore = defineStore('donations', () => {
   const load = () => run(fetchDonations, apply)
   const ensureLoaded = () => ensure(fetchDonations, apply)
 
-  function getById(id: number) {
-    return list.value.find((donation) => donation.id === id)
+  function getById(id: EntityId) {
+    return list.value.find((donation) => String(donation.id) === String(id))
   }
 
   return { status, error, load, ensureLoaded, list, getById }
