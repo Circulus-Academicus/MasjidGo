@@ -4,6 +4,7 @@ import '../assets/admin.css'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  ArrowLeft,
   Bell,
   CheckCircle2,
   ChevronDown,
@@ -35,6 +36,10 @@ const states = [
   ['error', 'Error'],
 ] as const
 const isActive = (path: string) => route.path === path || route.path.startsWith(path + '/')
+const goJamaah = () => {
+  profileOpen.value = false
+  router.push('/')
+}
 const logout = () => {
   profileOpen.value = false
   auth.logout()
@@ -82,6 +87,9 @@ onBeforeUnmount(() => {
             <span><CheckCircle2 :size="15" /></span>
             <div><strong>Semua sistem normal</strong><small>Diperbarui 1 menit lalu</small></div>
           </div>
+          <button class="sidebar-jamaah" @click="goJamaah">
+            <ArrowLeft :size="18" /> Kembali ke Jamaah
+          </button>
           <button @click="logout"><LogOut :size="18" /> Keluar</button>
           <small><LockKeyhole :size="12" /> Dilindungi enkripsi end-to-end</small>
         </div>
@@ -148,6 +156,9 @@ onBeforeUnmount(() => {
                     <dd>Verifikasi KYC, Moderasi, Masjid, Webhook</dd>
                   </div>
                 </dl>
+                <button class="profile-jamaah" role="menuitem" @click="goJamaah">
+                  <ArrowLeft :size="16" /> Kembali ke Jamaah
+                </button>
                 <button class="profile-logout" role="menuitem" @click="logout">
                   <LogOut :size="16" /> Keluar
                 </button>

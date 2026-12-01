@@ -1,9 +1,11 @@
+export type EntityId = number | string
+
 export type Mosque = {
-  id: number
+  id: EntityId
   name: string
   address: string
   city: string
-  /** Jarak dummy dalam kilometer. */
+  /** Jarak dalam kilometer. */
   distance: number
   /** Fasilitas utama yang ditonjolkan pada kartu. */
   facility: string
@@ -12,6 +14,9 @@ export type Mosque = {
   description: string
   fullDescription: string
   verified: boolean
+  lat?: number
+  lng?: number
+  qrisRef?: string
 }
 
 export type KajianDayGroup = 'hari-ini' | 'minggu-ini' | 'terdekat'
@@ -19,13 +24,13 @@ export type KajianDayGroup = 'hari-ini' | 'minggu-ini' | 'terdekat'
 export type KajianStatus = 'Pendaftaran Dibuka' | 'Kuota Penuh' | 'Selesai'
 
 export type Kajian = {
-  id: number
+  id: EntityId
   title: string
   summary: string
   description: string
   speaker: string
   speakerRole: string
-  mosqueId: number
+  mosqueId: EntityId
   mosque: string
   category: string
   /** Tanggal ISO (YYYY-MM-DD), sumber kebenaran untuk status. */
@@ -50,11 +55,11 @@ export type KajianSeed = Omit<Kajian, 'date' | 'status' | 'dayGroup'>
 export type JumatBerkahStatus = 'Kupon Tersedia' | 'Kupon Habis' | 'Selesai'
 
 export type JumatBerkah = {
-  id: number
+  id: EntityId
   title: string
   summary: string
   description: string
-  mosqueId: number
+  mosqueId: EntityId
   mosque: string
   /** Menu yang dibagikan, misalnya "Nasi ayam, lauk, dan buah". */
   menu: string
@@ -77,7 +82,7 @@ export type TicketStatus = 'Akan Datang' | 'Selesai' | 'Dibatalkan'
 export type TicketCategory = 'Kajian' | 'Jumat Berkah'
 
 export type Ticket = {
-  id: number
+  id: EntityId
   title: string
   subtitle: string
   mosque: string
@@ -90,14 +95,15 @@ export type Ticket = {
   location: string
   description: string
   /** ID kajian / Jumat Berkah asal tiket (bila ada di daftar kegiatan). */
-  eventId?: number
+  eventId?: EntityId
   attendee?: { name: string; email?: string }
 }
 
 export type TicketSeed = Omit<Ticket, 'date' | 'status'> & { cancelled?: boolean }
 
 export type Donation = {
-  id: number
+  id: EntityId
+  mosqueId?: EntityId
   title: string
   organizer: string
   description: string
@@ -113,12 +119,21 @@ export type PrayerTime = {
   time: string
 }
 
+export type JamaahMosqueMembership = {
+  id: EntityId
+  name: string
+  role: 'owner' | 'treasurer' | 'committee'
+}
+
 export type JamaahProfile = {
+  id?: string
   name: string
   email: string
   phone: string
   city: string
   joinedAt: string
+  systemRole?: 'jamaah' | 'admin' | 'system'
+  mosques?: JamaahMosqueMembership[]
   stats: {
     kajian: number
     tiket: number

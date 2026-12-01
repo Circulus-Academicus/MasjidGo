@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import DonationSuccess from '@/components/donations/DonationSuccess.vue'
 import QrisPayment from '@/components/donations/QrisPayment.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useToast } from '@/composables/useToast'
+import { createDonationRequest, fetchDonationStatus } from '@/services/donationService'
+import type { EntityId } from '@/types/jamaah'
 import { formatRupiah } from '@/utils/format'
 
 const MIN_AMOUNT = 10_000
 const DEFAULT_AMOUNT = 100_000
+const POLL_INTERVAL_MS = 4000
 const amountOptions = [50_000, 100_000, 250_000, 500_000]
 
 type Step = 'form' | 'qris' | 'success'
 
 const props = defineProps<{
   open: boolean
-  donationId: number
+  donationId: EntityId
   programTitle: string
   organizerName: string
 }>()
@@ -28,18 +31,45 @@ const step = ref<Step>('form')
 const selectedAmount = ref(DEFAULT_AMOUNT)
 const customAmount = ref<number | string>('')
 const isAnonymous = ref(false)
+const isSubmitting = ref(false)
+const errorMessage = ref('')
+const activeDonationId = ref('')
+const qrString = ref('')
+const gatewayRef = ref('')
+
+let pollTimer: number | undefined
+
+function stopPolling() {
+  if (pollTimer !== undefined) {
+    window.clearInterval(pollTimer)
+    pollTimer = undefined
+  }
+}
 
 watch(
   () => props.open,
   (isOpen) => {
-    if (!isOpen) return
+    if (!isOpen) {
+      stopPolling()
+      return
+    }
 
+    stopPolling()
     step.value = 'form'
     selectedAmount.value = DEFAULT_AMOUNT
     customAmount.value = ''
     isAnonymous.value = false
+    isSubmitting.value = false
+    errorMessage.value = ''
+    activeDonationId.value = ''
+    qrString.value = ''
+    gatewayRef.value = ''
   },
 )
+
+onBeforeUnmount(() => {
+  stopPolling()
+})
 
 const hasCustomAmount = computed(
   () => customAmount.value !== '' && Number.isFinite(Number(customAmount.value)),
@@ -51,21 +81,63 @@ const finalAmount = computed(() =>
 
 const canSubmit = computed(() => finalAmount.value >= MIN_AMOUNT)
 
-// ID merchant contoh sampai terhubung ke penyedia QRIS asli.
-const merchantId = computed(() => `ID1026000${props.donationId}889`)
+const merchantId = computed(() => gatewayRef.value || `REF-${props.donationId}`)
 
 function chooseAmount(amount: number) {
   selectedAmount.value = amount
   customAmount.value = ''
 }
 
-function goToPayment() {
-  if (!canSubmit.value) return
-
-  step.value = 'qris'
+function startPolling(donationId: string) {
+  stopPolling()
+  pollTimer = window.setInterval(async () => {
+    const res = await fetchDonationStatus(donationId)
+    if (res.ok && res.data.status === 'paid') {
+      stopPolling()
+      step.value = 'success'
+      show('Pembayaran donasi berhasil dikonfirmasi.', 'success')
+    }
+  }, POLL_INTERVAL_MS)
 }
 
-function confirmPayment() {
+async function goToPayment() {
+  if (!canSubmit.value || isSubmitting.value) return
+
+  isSubmitting.value = true
+  errorMessage.value = ''
+
+  const res = await createDonationRequest({
+    campaignId: props.donationId,
+    amount: finalAmount.value,
+  })
+
+  isSubmitting.value = false
+
+  if (!res.ok) {
+    errorMessage.value = res.message
+    show(res.message, 'warning')
+    return
+  }
+
+  activeDonationId.value = res.data.donation_id
+  qrString.value = res.data.qr_string ?? ''
+  gatewayRef.value = res.data.gateway_ref
+  step.value = 'qris'
+  startPolling(res.data.donation_id)
+}
+
+async function confirmPayment() {
+  if (activeDonationId.value) {
+    const res = await fetchDonationStatus(activeDonationId.value)
+    if (res.ok && res.data.status === 'paid') {
+      stopPolling()
+      step.value = 'success'
+      show('Pembayaran donasi berhasil dikonfirmasi.', 'success')
+      return
+    }
+  }
+
+  stopPolling()
   step.value = 'success'
   show('Donasi dicatat dan menunggu verifikasi pembayaran.', 'success')
 }
@@ -150,11 +222,15 @@ function confirmPayment() {
         <button
           type="button"
           class="btn btn-primary btn-lg mt-4 w-full"
-          :disabled="!canSubmit"
+          :disabled="!canSubmit || isSubmitting"
           @click="goToPayment"
         >
-          Lanjut ke pembayaran QRIS
+          {{ isSubmitting ? 'Membuat QRIS...' : 'Lanjut ke pembayaran QRIS' }}
         </button>
+
+        <p v-if="errorMessage" class="mt-2 text-center text-xs text-danger" role="alert">
+          {{ errorMessage }}
+        </p>
       </template>
 
       <!-- Langkah 2: scan QRIS -->
@@ -164,6 +240,7 @@ function confirmPayment() {
             :amount="finalAmount"
             :organizer-name="organizerName"
             :merchant-id="merchantId"
+            :qr-string="qrString"
           />
         </div>
 
@@ -178,7 +255,7 @@ function confirmPayment() {
       </template>
 
       <p class="mt-3 text-center text-[11px] text-text-muted">
-        Simulasi pembayaran · QRIS contoh sebelum integrasi API
+        QRIS Dinamis · Status pembayaran diperiksa otomatis tiap 4 detik
       </p>
     </div>
 

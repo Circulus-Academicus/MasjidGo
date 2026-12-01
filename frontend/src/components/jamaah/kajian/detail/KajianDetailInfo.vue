@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import type { EntityId } from '@/types/jamaah'
 
 defineProps<{
   title: string
@@ -9,7 +10,7 @@ defineProps<{
   speaker: string
   speakerRole: string
   mosque: string
-  mosqueId: number
+  mosqueId: EntityId
   verified: boolean
   date: string
   time: string

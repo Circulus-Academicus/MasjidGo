@@ -45,7 +45,7 @@ function reload() {
 const showRegistrationModal = ref(false)
 const createdTicket = ref<Ticket | null>(null)
 
-const kajian = computed(() => events.getKajianById(Number(route.params.id)))
+const kajian = computed(() => events.getKajianById(String(route.params.id)))
 
 const existingTicket = computed(() =>
   kajian.value ? ticketStore.findFor('Kajian', kajian.value.id) : undefined,
@@ -83,10 +83,10 @@ function handleCta() {
   showRegistrationModal.value = true
 }
 
-function submitRegistration(attendee: { name: string; email: string }) {
+async function submitRegistration(attendee: { name: string; email: string }) {
   if (!kajian.value) return
 
-  const ticket = ticketStore.registerKajian(kajian.value.id, attendee)
+  const ticket = await ticketStore.registerKajian(kajian.value.id, attendee)
 
   if (!ticket) {
     show('Pendaftaran belum berhasil. Muat ulang halaman lalu coba lagi.', 'warning')
@@ -96,7 +96,7 @@ function submitRegistration(attendee: { name: string; email: string }) {
   createdTicket.value = ticket
 }
 
-function viewTicket(ticketId: number) {
+function viewTicket(ticketId: number | string) {
   showRegistrationModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }

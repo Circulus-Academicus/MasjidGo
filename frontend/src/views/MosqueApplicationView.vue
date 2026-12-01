@@ -94,6 +94,7 @@ async function submit() {
     phone: form.phone.trim(),
     note: form.note.trim(),
     proof: { name: file.name, size: file.size, type: file.type },
+    proofFile: file,
   })
 
   isSubmitting.value = false
