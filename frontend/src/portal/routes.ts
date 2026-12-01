@@ -1,4 +1,8 @@
 import type { RouteRecordRaw, Router } from 'vue-router'
+import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
+
+import { portalAccessOf } from './access'
 import { ui } from './store'
 
 declare module 'vue-router' {
@@ -9,12 +13,7 @@ declare module 'vue-router' {
 }
 
 export const portalRoutes: RouteRecordRaw[] = [
-  {
-    path: '/portal/masuk',
-    name: 'portal-masuk',
-    component: () => import('./views/LoginView.vue'),
-    meta: { title: 'Masuk Portal' },
-  },
+  { path: '/portal/masuk', redirect: '/masuk' },
   {
     path: '/admin',
     component: () => import('./components/AdminLayout.vue'),
@@ -102,23 +101,31 @@ export const portalRoutes: RouteRecordRaw[] = [
   },
 ]
 
-const homeOf = (role: 'admin' | 'takmir') =>
-  role === 'admin' ? '/admin/dashboard' : '/takmir/ringkasan'
-
 /**
- * Penjaga rute portal. Hanya untuk kenyamanan UI: hak akses sebenarnya wajib dicek di server
- * (system_role di JWT untuk admin, mosque_members / GET /me/mosques untuk takmir).
- * TODO: ganti sesi demo (store.ts) dengan useAuthStore milik aplikasi Jamaah.
+ * Penjaga rute portal. Hanya untuk kenyamanan UI: hak akses sebenarnya WAJIB dicek di server
+ * (`system_role` di JWT untuk admin; `mosque_members` per masjid untuk takmir).
+ * Peran di sini berasal dari sesi di perangkat sehingga bisa dimanipulasi pengguna.
  */
 export function installPortalGuards(router: Router) {
   router.beforeEach((to) => {
-    if (to.name === 'portal-masuk') return ui.loggedIn ? homeOf(ui.role) : true
     const need = to.matched.find((r) => r.meta.portalRole)?.meta.portalRole
     if (!need) return true
-    if (!ui.loggedIn) return { name: 'portal-masuk' }
-    if (need !== ui.role) return homeOf(ui.role)
+
+    const auth = useAuthStore()
+
+    if (!auth.isLoggedIn) {
+      useToast().show('Masuk dulu untuk membuka portal.', 'info')
+      return { path: '/masuk', query: { redirect: to.fullPath } }
+    }
+
+    if (!portalAccessOf(auth.user)[need]) {
+      useToast().show('Akunmu belum punya akses ke portal ini.', 'info')
+      return '/'
+    }
+
     return true
   })
+
   router.afterEach(() => {
     ui.viewState = 'data'
     ui.drawer = null

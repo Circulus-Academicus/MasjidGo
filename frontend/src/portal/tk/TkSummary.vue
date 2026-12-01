@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+
+import { usePortalIdentity } from '../identity'
 import TkIcon from './TkIcon.vue'
 import TkCard from './TkCard.vue'
 import TkPill from './TkPill.vue'
@@ -9,6 +11,7 @@ import { tkPages } from '../tkStore'
 import type { IconName } from './icons'
 
 const router = useRouter()
+const me = usePortalIdentity()
 const go = (p: string) => {
   const target = tkPages[p]
   if (target) router.push(target)
@@ -54,8 +57,8 @@ const cards: {
 </script>
 <template>
   <TkPageTitle
-    title="Assalamu’alaikum, Pak Arif"
-    subtitle="Berikut aktivitas Masjid Agung Surakarta hari ini."
+    :title="`Assalamu’alaikum, ${me.firstName.value}`"
+    :subtitle="`Berikut aktivitas ${me.mosqueName.value} hari ini.`"
   />
   <div class="task-banner" role="button" tabindex="0" @click="go('KYC')" @keydown.enter="go('KYC')">
     <div class="icon-round orange"><TkIcon name="clock" /></div>

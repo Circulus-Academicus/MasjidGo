@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
 import type { IconName } from '@/components/ui/icons'
+import { usePortalAccess } from '@/portal/access'
 
 defineProps<{
   open: boolean
@@ -19,6 +21,17 @@ const links: { to: string; label: string; icon: IconName }[] = [
   { to: '/profil/tiket', label: 'Tiket saya', icon: 'ticket' },
   { to: '/donasi', label: 'Donasi', icon: 'wallet' },
 ]
+
+// Tautan portal hanya muncul untuk akun yang punya peran (admin / takmir).
+const access = usePortalAccess()
+const portalLinks = computed(() => {
+  const result: { to: string; label: string; icon: IconName }[] = []
+
+  if (access.value.takmir) result.push({ to: '/takmir/ringkasan', label: 'Portal Takmir', icon: 'home' })
+  if (access.value.admin) result.push({ to: '/admin/dashboard', label: 'Portal Admin', icon: 'compass' })
+
+  return result
+})
 </script>
 
 <template>
@@ -45,6 +58,18 @@ const links: { to: string; label: string; icon: IconName }[] = [
           :key="link.to"
           :to="link.to"
           class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-primary-soft/50 hover:text-primary-dark"
+        >
+          <AppIcon :name="link.icon" :size="17" />
+          {{ link.label }}
+        </RouterLink>
+      </div>
+
+      <div v-if="portalLinks.length" class="border-t border-border p-1.5">
+        <RouterLink
+          v-for="link in portalLinks"
+          :key="link.to"
+          :to="link.to"
+          class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-bold text-primary-dark transition hover:bg-primary-soft/50"
         >
           <AppIcon :name="link.icon" :size="17" />
           {{ link.label }}

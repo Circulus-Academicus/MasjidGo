@@ -4,8 +4,6 @@ import type { ViewState } from './data'
 type Decided = { type: 'approved' | 'rejected'; time: string; reason?: string } | null
 
 export const ui = reactive({
-  loggedIn: false,
-  role: 'admin' as 'admin' | 'takmir',
   viewState: 'data' as ViewState,
   // data dialog/drawer berbeda-beda per jenis, diketik longgar secara sengaja
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

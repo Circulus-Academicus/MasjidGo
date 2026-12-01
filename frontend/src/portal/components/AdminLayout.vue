@@ -19,10 +19,15 @@ import SearchBox from './SearchBox.vue'
 import ContentState from './ContentState.vue'
 import GlobalOverlays from './GlobalOverlays.vue'
 import { menu } from '../data'
+import { useAuthStore } from '@/stores/auth'
+
+import { usePortalIdentity } from '../identity'
 import { ui } from '../store'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const me = usePortalIdentity()
 const states = [
   ['data', 'Data'],
   ['loading', 'Memuat'],
@@ -32,8 +37,8 @@ const states = [
 const isActive = (path: string) => route.path === path || route.path.startsWith(path + '/')
 const logout = () => {
   profileOpen.value = false
-  ui.loggedIn = false
-  router.push('/portal/masuk')
+  auth.logout()
+  router.push('/masuk')
 }
 
 // menu profil admin
@@ -110,22 +115,25 @@ onBeforeUnmount(() => {
                 :aria-expanded="profileOpen"
                 @click="profileOpen = !profileOpen"
               >
-                <i>FR</i>
-                <div><strong>Fajar Ramadhan</strong><span>Super Admin</span></div>
+                <i>{{ me.initials.value }}</i>
+                <div>
+                  <strong>{{ me.name.value }}</strong
+                  ><span>Admin Pusat</span>
+                </div>
                 <ChevronDown :size="15" :class="{ 'chev-open': profileOpen }" />
               </button>
               <div v-if="profileOpen" class="profile-menu" role="menu" aria-label="Profil admin">
                 <div class="profile-head">
-                  <i>FR</i>
+                  <i>{{ me.initials.value }}</i>
                   <div>
-                    <strong>Fajar Ramadhan</strong
-                    ><span class="profile-role"><ShieldCheck :size="12" /> Super Admin</span>
+                    <strong>{{ me.name.value }}</strong
+                    ><span class="profile-role"><ShieldCheck :size="12" /> Admin Pusat</span>
                   </div>
                 </div>
                 <dl class="profile-list">
                   <div>
                     <dt><Mail :size="13" /> Email</dt>
-                    <dd>fajar.ramadhan@masjidgo.id</dd>
+                    <dd>{{ me.email.value }}</dd>
                   </div>
                   <div>
                     <dt><IdCard :size="13" /> ID Admin</dt>

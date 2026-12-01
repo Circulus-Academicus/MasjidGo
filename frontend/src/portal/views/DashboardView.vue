@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+
+import { usePortalIdentity } from '../identity'
 import { ArrowRight, Bot, ClipboardCheck, Mosque, User, Webhook } from '@lucide/vue'
 import PageTitle from '../components/PageTitle.vue'
 import UiCard from '../components/UiCard.vue'
@@ -9,6 +11,7 @@ import DataTable from '../components/DataTable.vue'
 import { activities, dashKyc } from '../data'
 
 const router = useRouter()
+const me = usePortalIdentity()
 const stats = [
   {
     label: 'Antrean KYC Menunggu',
@@ -45,7 +48,7 @@ const columns = [
 </script>
 <template>
   <PageTitle
-    title="Assalamu’alaikum, Fajar"
+    :title="`Assalamu’alaikum, ${me.firstName.value}`"
     description="Berikut ringkasan kondisi platform hari ini."
   />
   <div class="stat-grid">

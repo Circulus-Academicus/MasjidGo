@@ -8,11 +8,15 @@ import TkBtn from './TkBtn.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkEmpty from './TkEmpty.vue'
 import { tk, tkPages } from '../tkStore'
-import { ui } from '../store'
+import { useAuthStore } from '@/stores/auth'
+
+import { usePortalIdentity } from '../identity'
 import type { IconName } from './icons'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const me = usePortalIdentity()
 const nav: [string, IconName][] = [
   ['Ringkasan', 'home'],
   ['Kajian', 'calendar'],
@@ -58,8 +62,8 @@ const onKey = (e: KeyboardEvent) => e.key === 'Escape' && tk.correctOpen && clos
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 const logout = () => {
-  ui.loggedIn = false
-  router.push('/portal/masuk')
+  auth.logout()
+  router.push('/masuk')
 }
 </script>
 
@@ -100,7 +104,9 @@ const logout = () => {
           </div>
           <button class="mosque-select" aria-label="Pilih masjid aktif">
             <div class="mini-mosque"><TkIcon name="mosque" :size="18" /></div>
-            <div><span>Masjid aktif</span><b>Masjid Agung Surakarta</b></div>
+            <div>
+              <span>Masjid aktif</span><b>{{ me.mosqueName.value }}</b>
+            </div>
             <TkIcon name="chevron" :size="16" />
           </button>
           <div class="header-actions">
@@ -108,8 +114,11 @@ const logout = () => {
               <TkIcon name="bell" /><i />
             </button>
             <button class="profile" aria-label="Buka informasi akun" @click="go('Pengaturan')">
-              <div class="avatar">AR</div>
-              <div><b>Arif Rahman</b><span>Owner</span></div>
+              <div class="avatar">{{ me.initials.value }}</div>
+              <div>
+                <b>{{ me.name.value }}</b
+                ><span>{{ me.takmirRole.value }}</span>
+              </div>
               <TkIcon name="chevron" :size="15" />
             </button>
           </div>
