@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { guestProfile } from '@/mocks/profile'
-import { clearAuthTokens, getStoredAccessToken } from '@/services/apiClient'
+import { clearAuthTokens, getStoredAccessToken, getStoredRefreshToken } from '@/services/apiClient'
 import {
   changePasswordRequest,
   fetchMeProfile,
@@ -13,6 +13,7 @@ import {
   resetPasswordRequest,
   updateMeProfile,
 } from '@/services/authService'
+import { broadcastLogout } from '@/services/sessionSync'
 import type { ServiceResult } from '@/services/shared'
 import type { JamaahProfile } from '@/types/jamaah'
 
@@ -141,11 +142,19 @@ export const useAuthStore = defineStore('auth', () => {
     void refreshProfile()
   }
 
-  function logout() {
+  /**
+   * Keluar: refresh token diambil dulu sebelum dihapus supaya backend bisa
+   * mencabutnya, lalu tab lain diberi tahu agar ikut keluar.
+   */
+  function logout(options?: { broadcast?: boolean }) {
+    const refreshToken = getStoredRefreshToken()
+
     user.value = null
     clearSession()
     clearAuthTokens()
-    void logoutRequest()
+    void logoutRequest(refreshToken)
+
+    if (options?.broadcast !== false) broadcastLogout()
   }
 
   async function updateProfile(patch: Pick<JamaahProfile, 'name' | 'phone' | 'city'>) {
