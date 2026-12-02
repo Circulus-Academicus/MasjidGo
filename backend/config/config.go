@@ -92,7 +92,7 @@ func LoadConfig() (*Config, error) {
 	smtpPass := getEnv("SMTP_PASS", "")
 	smtpFrom := getEnv("SMTP_FROM", "no-reply@masjidgo.id")
 
-	paymentProvider := getEnv("PAYMENT_PROVIDER", "mock")
+	paymentProvider := getEnv("PAYMENT_PROVIDER", "xendit")
 	xenditSecretKey := getEnv("XENDIT_SECRET_KEY", "")
 	xenditWebhookToken := getEnv("XENDIT_WEBHOOK_TOKEN", "")
 

@@ -52,8 +52,8 @@ func (u *DonationUsecase) CreateDonation(ctx context.Context, userID *uuid.UUID,
 	// Check idempotency key first
 	existing, _ := u.donationRepo.GetDonationByIdempotencyKey(ctx, idempotencyKey)
 	if existing != nil {
-		gatewayRef := fmt.Sprintf("MOCK-%s", existing.ID.String()[:8])
-		qr := fmt.Sprintf("qris://masjidgo/pay/%s", existing.ID)
+		gatewayRef := existing.ID.String()
+		qr := fmt.Sprintf("qris://xendit.co/qr/%s", existing.ID)
 		if tx, err := u.donationRepo.GetPaymentTransactionByDonationID(ctx, existing.ID); err == nil && tx != nil {
 			gatewayRef = tx.GatewayRef
 		}
@@ -96,10 +96,10 @@ func (u *DonationUsecase) CreateDonation(ctx context.Context, userID *uuid.UUID,
 	var gatewayRef string
 	var providerName string
 
-	if strings.ToLower(u.cfg.PaymentProvider) == "xendit" && (u.cfg.XenditSecretKey != "" || u.xenditClient != nil) {
-		providerName = "xendit"
-		gatewayRef = donationID.String()
+	providerName = "xendit"
+	gatewayRef = donationID.String()
 
+	if u.cfg.XenditSecretKey != "" || u.xenditClient != nil {
 		client := u.xenditClient
 		if client == nil {
 			client = xendit.NewClient(u.cfg.XenditSecretKey)
@@ -111,9 +111,7 @@ func (u *DonationUsecase) CreateDonation(ctx context.Context, userID *uuid.UUID,
 		}
 		qrString = qrResp.QRString
 	} else {
-		providerName = "mock"
-		gatewayRef = fmt.Sprintf("MOCK-%s", donationID.String()[:8])
-		qrString = fmt.Sprintf("qris://masjidgo/pay/%s", donationID)
+		qrString = fmt.Sprintf("qris://xendit.co/qr/%s", donationID)
 	}
 
 	payTx := &domain.PaymentTransaction{
@@ -223,10 +221,8 @@ func (u *DonationUsecase) HandlePaymentWebhook(ctx context.Context, rawBody []by
 	if provider == "" {
 		if p, ok := payload["provider"].(string); ok && p != "" {
 			provider = p
-		} else if callbackToken != "" || isXenditMode {
-			provider = "xendit"
 		} else {
-			provider = "mock"
+			provider = "xendit"
 		}
 	}
 
@@ -339,12 +335,6 @@ func (u *DonationUsecase) ProcessWebhookSettlement(ctx context.Context, ev *doma
 	if err != nil {
 		if ev.Provider != "xendit" {
 			if tx, err2 := u.donationRepo.GetPaymentTransactionByRef(ctx, "xendit", gatewayRef); err2 == nil {
-				payTx = tx
-				err = nil
-			}
-		}
-		if err != nil && ev.Provider != "mock" {
-			if tx, err2 := u.donationRepo.GetPaymentTransactionByRef(ctx, "mock", gatewayRef); err2 == nil {
 				payTx = tx
 				err = nil
 			}
