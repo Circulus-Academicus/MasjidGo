@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import '../assets/portal.css'
 import '../assets/takmir.css'
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import TkIcon from './TkIcon.vue'
-import TkBtn from './TkBtn.vue'
-import TkPageTitle from './TkPageTitle.vue'
-import TkEmpty from './TkEmpty.vue'
-import { tk, tkPages } from '../tkStore'
+
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
+import { tk, tkPages } from '../tkStore'
+import TkEmpty from './TkEmpty.vue'
+import TkIcon from './TkIcon.vue'
+import TkPageTitle from './TkPageTitle.vue'
 import type { IconName } from './icons'
 
 const route = useRoute()
@@ -50,18 +50,34 @@ const isActive = (label: string) =>
 
 watch(
   () => route.path,
-  () => (tk.uiState = 'ready'),
+  () => {
+    tk.uiState = 'ready'
+    menuOpen.value = false
+  },
 )
-const closeDialog = () => (tk.correctOpen = false)
-const confirm = () => {
-  tk.correctOpen = false
-  tk.toast = true
-  setTimeout(() => (tk.toast = false), 2600)
+
+/* ---- menu profil: pengaturan, halaman Jamaah, keluar ---- */
+const menuOpen = ref(false)
+const menuRef = ref<HTMLElement | null>(null)
+const onDocClick = (e: MouseEvent) => {
+  if (menuOpen.value && menuRef.value && !menuRef.value.contains(e.target as Node))
+    menuOpen.value = false
 }
-const onKey = (e: KeyboardEvent) => e.key === 'Escape' && tk.correctOpen && closeDialog()
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (menuOpen.value = false)
+onMounted(() => {
+  document.addEventListener('mousedown', onDocClick)
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocClick)
+  window.removeEventListener('keydown', onKey)
+})
+const toJamaah = () => {
+  menuOpen.value = false
+  router.push('/')
+}
 const logout = () => {
+  menuOpen.value = false
   auth.logout()
   router.push('/masuk')
 }
@@ -87,6 +103,7 @@ const logout = () => {
         </nav>
         <div class="sidebar-help">
           <TkIcon name="heart" /><b>Butuh bantuan?</b><span>Tim MasjidGo siap membantu.</span>
+          <button @click="toJamaah">Kembali ke Halaman Jamaah</button>
           <button @click="logout">Keluar</button>
         </div>
       </aside>
@@ -113,14 +130,37 @@ const logout = () => {
             <button class="notification" aria-label="Notifikasi">
               <TkIcon name="bell" /><i />
             </button>
-            <button class="profile" aria-label="Buka informasi akun" @click="go('Pengaturan')">
-              <div class="avatar">{{ me.initials.value }}</div>
-              <div>
-                <b>{{ me.name.value }}</b
-                ><span>{{ me.takmirRole.value }}</span>
+            <div ref="menuRef" class="profile-wrap">
+              <button
+                class="profile"
+                aria-haspopup="menu"
+                :aria-expanded="menuOpen"
+                aria-label="Menu akun"
+                @click="menuOpen = !menuOpen"
+              >
+                <div class="avatar">{{ me.initials.value }}</div>
+                <div>
+                  <b>{{ me.name.value }}</b
+                  ><span>{{ me.takmirRole.value }}</span>
+                </div>
+                <TkIcon name="chevron" :size="15" />
+              </button>
+              <div v-if="menuOpen" class="profile-menu" role="menu" aria-label="Menu akun">
+                <div class="profile-menu-head">
+                  <b>{{ me.name.value }}</b
+                  ><span>{{ me.email.value }}</span>
+                </div>
+                <button role="menuitem" @click="go('Pengaturan')">
+                  <TkIcon name="settings" :size="17" /> Akun &amp; Pengaturan
+                </button>
+                <button role="menuitem" @click="toJamaah">
+                  <TkIcon name="home" :size="17" /> Kembali ke Halaman Jamaah
+                </button>
+                <button role="menuitem" class="danger" @click="logout">
+                  <TkIcon name="x" :size="17" /> Keluar
+                </button>
               </div>
-              <TkIcon name="chevron" :size="15" />
-            </button>
+            </div>
           </div>
         </header>
 
@@ -148,38 +188,10 @@ const logout = () => {
         </button>
       </nav>
 
-      <div v-if="tk.correctOpen" class="modal-backdrop" @mousedown="closeDialog">
-        <div
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Koreksi transaksi"
-          @mousedown.stop
-        >
-          <div class="dialog-icon"><TkIcon name="alert" /></div>
-          <h2>Koreksi transaksi ini?</h2>
-          <p>
-            Entri asal tidak akan dihapus. Sistem membuat entri pembalik berlabel “Koreksi” agar
-            jejak kas tetap utuh.
-          </p>
-          <label
-            >Catatan koreksi (wajib)<textarea
-              v-model="tk.correctNote"
-              placeholder="Contoh: Nominal pada nota tidak sesuai"
-            />
-          </label>
-          <div class="button-row">
-            <TkBtn variant="outline" @click="closeDialog">Batal</TkBtn>
-            <TkBtn variant="danger" :disabled="!tk.correctNote.trim()" @click="confirm"
-              >Buat koreksi</TkBtn
-            >
-          </div>
-        </div>
-      </div>
-      <div v-if="tk.toast" class="toast" role="status" aria-live="polite">
+      <div v-if="tk.toastMsg" class="toast" role="status" aria-live="polite">
         <TkIcon name="check" />
         <div>
-          <b>Koreksi berhasil dibuat</b><span>Entri pembalik telah ditambahkan ke Buku Kas.</span>
+          <b>Berhasil</b><span>{{ tk.toastMsg }}</span>
         </div>
       </div>
     </div>

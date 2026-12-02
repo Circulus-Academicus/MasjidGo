@@ -1,47 +1,157 @@
 <script setup lang="ts">
-import TkIcon from './TkIcon.vue'
-import TkCard from './TkCard.vue'
+import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { addJumat, caterers, jumatPrograms, notify, type JumatProgram } from '../tkStore'
+import { fmtDate } from './format'
 import TkBtn from './TkBtn.vue'
+import TkCard from './TkCard.vue'
+import TkField from './TkField.vue'
+import TkIcon from './TkIcon.vue'
+import TkModal from './TkModal.vue'
+import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
 import TkProgress from './TkProgress.vue'
-import TkPageTitle from './TkPageTitle.vue'
+
+const router = useRouter()
+const open = ref(false)
+const form = reactive({
+  title: 'Pembagian Nasi Jumat',
+  caterer: caterers[0] ?? '',
+  dateISO: '',
+  quota: '',
+  opensAt: '11:30',
+  closesAt: '13:30',
+})
+const errors = reactive<Record<string, string>>({})
+
+function finish(p: JumatProgram) {
+  p.status = 'Selesai'
+  notify('Kegiatan ditandai selesai.')
+}
+
+const active = computed(() => jumatPrograms.find((p) => p.status === 'Berjalan'))
+const pct = (claimed: number, quota: number) => (quota ? Math.round((claimed / quota) * 100) : 0)
+
+function openForm() {
+  Object.keys(errors).forEach((k) => delete errors[k])
+  Object.assign(form, {
+    title: 'Pembagian Nasi Jumat',
+    caterer: caterers[0] ?? '',
+    dateISO: '',
+    quota: '',
+    opensAt: '11:30',
+    closesAt: '13:30',
+  })
+  open.value = true
+}
+
+function save() {
+  Object.keys(errors).forEach((k) => delete errors[k])
+  const quota = Number(form.quota)
+  if (!form.title.trim()) errors.title = 'Nama kegiatan wajib diisi.'
+  if (!form.dateISO) errors.dateISO = 'Tanggal wajib diisi.'
+  if (!Number.isInteger(quota) || quota <= 0)
+    errors.quota = 'Jumlah porsi harus bilangan bulat lebih dari 0.'
+  if (form.closesAt <= form.opensAt) errors.closesAt = 'Jam tutup harus setelah jam buka.'
+  if (Object.keys(errors).length) return
+  addJumat({
+    title: form.title.trim(),
+    caterer: form.caterer,
+    dateISO: form.dateISO,
+    quota,
+    opensAt: form.opensAt,
+    closesAt: form.closesAt,
+  })
+  open.value = false
+  notify(`Kegiatan “${form.title.trim()}” dibuat. Buka Scanner untuk mencatat pengambilan.`)
+}
 </script>
+
 <template>
   <TkPageTitle
     title="Jumat Berkah"
     subtitle="Kelola pembagian konsumsi Jumat secara terpisah dari kegiatan kajian."
   >
-    <TkBtn icon="plus">Buat kegiatan</TkBtn>
+    <TkBtn icon="plus" @click="openForm">Buat kegiatan</TkBtn>
   </TkPageTitle>
   <div class="cash-summary friday-summary">
     <TkCard
       ><span>Porsi disiapkan</span>
-      <h2>250 porsi</h2>
-      <p>Jumat, 23 Mei 2025</p></TkCard
+      <h2>{{ active ? `${active.quota} porsi` : '0 porsi' }}</h2>
+      <p>{{ active ? fmtDate(active.dateISO) : 'Belum ada kegiatan berjalan' }}</p></TkCard
     >
     <TkCard
       ><span>Sudah dibagikan</span>
-      <h2 class="positive">186 porsi</h2>
-      <p>74% tersalurkan</p></TkCard
+      <h2 class="positive">{{ active ? `${active.claimed} porsi` : '0 porsi' }}</h2>
+      <p>{{ active ? `${pct(active.claimed, active.quota)}% tersalurkan` : '-' }}</p></TkCard
     >
     <TkCard
       ><span>Sisa tersedia</span>
-      <h2>64 porsi</h2>
-      <p>Pemindaian masih dibuka</p></TkCard
+      <h2>{{ active ? `${active.quota - active.claimed} porsi` : '0 porsi' }}</h2>
+      <p>{{ active ? 'Pemindaian masih dibuka' : '-' }}</p></TkCard
     >
   </div>
-  <TkCard class="campaign">
+  <TkCard v-for="p in jumatPrograms" :key="p.id" class="campaign">
     <div class="campaign-head">
       <div class="icon-round"><TkIcon name="utensils" /></div>
-      <TkPill tone="green" icon="check">Berjalan</TkPill>
+      <TkPill
+        :tone="p.status === 'Berjalan' ? 'green' : 'gray'"
+        :icon="p.status === 'Berjalan' ? 'check' : 'clock'"
+        >{{ p.status }}</TkPill
+      >
     </div>
     <span>JUMAT BERKAH</span>
-    <h2>Pembagian Nasi Jumat</h2>
-    <p>Dapur Berkah Solo · Klaim dibuka pukul 11.30–13.30 WIB.</p>
-    <div class="amount-row"><b>186 dari 250 porsi</b><span>74%</span></div>
-    <TkProgress :value="74" />
+    <h2>{{ p.title }}</h2>
+    <p>
+      {{ p.caterer }} · {{ fmtDate(p.dateISO) }} · Klaim dibuka pukul
+      {{ p.opensAt.replace(':', '.') }}–{{ p.closesAt.replace(':', '.') }} WIB.
+    </p>
+    <div class="amount-row">
+      <b>{{ p.claimed }} dari {{ p.quota }} porsi</b><span>{{ pct(p.claimed, p.quota) }}%</span>
+    </div>
+    <TkProgress :value="pct(p.claimed, p.quota)" />
     <div class="campaign-foot">
       <span>Gunakan Scanner Lapangan untuk mencatat pengambilan.</span>
+      <div class="button-row">
+        <TkBtn v-if="p.status === 'Berjalan'" variant="outline" @click="finish(p)"
+          >Selesaikan</TkBtn
+        >
+        <TkBtn v-if="p.status === 'Berjalan'" icon="scan" @click="router.push('/takmir/scan')"
+          >Buka Scanner</TkBtn
+        >
+      </div>
     </div>
   </TkCard>
+
+  <TkModal
+    :open="open"
+    title="Buat kegiatan Jumat Berkah"
+    description="Jamaah bisa mengklaim kupon setelah jam klaim dibuka."
+    icon="utensils"
+    @close="open = false"
+  >
+    <div class="form-grid single">
+      <TkField label="Nama kegiatan" :error="errors.title"><input v-model="form.title" /></TkField>
+      <TkField label="Mitra katering"
+        ><select v-model="form.caterer">
+          <option v-for="c in caterers" :key="c">{{ c }}</option>
+        </select></TkField
+      >
+      <TkField label="Tanggal" :error="errors.dateISO"
+        ><input v-model="form.dateISO" type="date"
+      /></TkField>
+      <TkField label="Jumlah porsi" :error="errors.quota"
+        ><input v-model="form.quota" inputmode="numeric" placeholder="Contoh: 250"
+      /></TkField>
+      <TkField label="Klaim dibuka (WIB)"><input v-model="form.opensAt" type="time" /></TkField>
+      <TkField label="Klaim ditutup (WIB)" :error="errors.closesAt"
+        ><input v-model="form.closesAt" type="time"
+      /></TkField>
+    </div>
+    <template #footer>
+      <TkBtn variant="outline" @click="open = false">Batal</TkBtn>
+      <TkBtn icon="check" @click="save">Buat kegiatan</TkBtn>
+    </template>
+  </TkModal>
 </template>

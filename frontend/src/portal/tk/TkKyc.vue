@@ -1,22 +1,37 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import TkIcon from './TkIcon.vue'
-import TkCard from './TkCard.vue'
+import { computed, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { kycForm, notify, tk, type KycStatus } from '../tkStore'
 import TkBtn from './TkBtn.vue'
+import TkCard from './TkCard.vue'
+import TkField from './TkField.vue'
+import TkIcon from './TkIcon.vue'
 import TkLocked from './TkLocked.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import type { IconName } from './icons'
 
-const status = ref<'wait' | 'approved' | 'rejected'>('wait')
+const router = useRouter()
+const errors = reactive<Record<string, string>>({})
+const steps = [
+  ['1', 'Profil masjid'],
+  ['2', 'Dokumen takmir'],
+  ['3', 'Pengaturan QRIS'],
+]
+const tabs: [KycStatus, string][] = [
+  ['wait', 'Menunggu'],
+  ['approved', 'Disetujui'],
+  ['rejected', 'Ditolak'],
+]
 const info = computed<{ tone: string; title: string; text: string; icon: IconName }>(() =>
-  status.value === 'wait'
+  tk.kycStatus === 'wait'
     ? {
         tone: 'orange',
         title: 'Verifikasi sedang ditinjau',
         text: 'Dokumen Anda sedang diperiksa. Estimasi selesai 1–2 hari kerja.',
         icon: 'clock',
       }
-    : status.value === 'approved'
+    : tk.kycStatus === 'approved'
       ? {
           tone: 'green',
           title: 'Masjid telah terverifikasi',
@@ -30,28 +45,35 @@ const info = computed<{ tone: string; title: string; text: string; icon: IconNam
           icon: 'alert',
         },
 )
-const steps = [
-  ['1', 'Profil masjid'],
-  ['2', 'Dokumen takmir'],
-  ['3', 'Pengaturan QRIS'],
-]
-const tabs = [
-  ['wait', 'Menunggu'],
-  ['approved', 'Disetujui'],
-  ['rejected', 'Ditolak'],
-] as const
+
+function submit() {
+  Object.keys(errors).forEach((k) => delete errors[k])
+  if (!kycForm.owner.trim()) errors.owner = 'Nama pemilik rekening wajib diisi.'
+  if (!/^\d{8,20}$/.test(kycForm.account.replace(/\s/g, '')))
+    errors.account = 'Nomor rekening harus 8–20 angka.'
+  if (!kycForm.dmi.trim()) errors.dmi = 'Nomor DMI wajib diisi.'
+  if (Object.keys(errors).length) return
+  tk.kycStatus = 'wait'
+  notify('Pengajuan verifikasi dikirim. Menunggu peninjauan admin (1–2 hari kerja).')
+}
+function resubmit() {
+  tk.kycStatus = 'wait'
+  notify('Pengajuan ulang dikirim. Menunggu peninjauan admin.')
+}
 </script>
+
 <template>
   <TkPageTitle
     title="Daftar Masjid & KYC"
     subtitle="Lengkapi data untuk mengaktifkan seluruh layanan MasjidGo."
   />
+  <p class="demo-note">Simulasi keputusan admin (khusus demo):</p>
   <div class="state-tabs">
     <button
       v-for="t in tabs"
       :key="t[0]"
-      :class="{ active: status === t[0] }"
-      @click="status = t[0]"
+      :class="{ active: tk.kycStatus === t[0] }"
+      @click="tk.kycStatus = t[0]"
     >
       {{ t[1] }}
     </button>
@@ -62,7 +84,16 @@ const tabs = [
       <b>{{ info.title }}</b
       ><span>{{ info.text }}</span>
     </div>
-    <TkBtn v-if="status === 'rejected'" variant="danger">Ajukan ulang</TkBtn>
+    <TkBtn v-if="tk.kycStatus === 'rejected'" variant="danger" @click="resubmit"
+      >Ajukan ulang</TkBtn
+    >
+    <TkBtn
+      v-if="tk.kycStatus === 'approved'"
+      variant="outline"
+      icon="arrow"
+      @click="router.push('/takmir/donasi')"
+      >Buka Kampanye Donasi</TkBtn
+    >
   </div>
   <TkCard>
     <div class="stepper">
@@ -81,19 +112,26 @@ const tabs = [
       </div>
     </div>
     <div class="form-grid">
-      <label>Nama pemilik rekening<input value="Takmir Masjid Agung Surakarta" /></label>
-      <label
-        >Bank<select>
+      <TkField label="Nama pemilik rekening" :error="errors.owner"
+        ><input v-model="kycForm.owner"
+      /></TkField>
+      <TkField label="Bank"
+        ><select v-model="kycForm.bank">
           <option>Bank Syariah Indonesia</option>
-        </select></label
+          <option>Bank Mandiri</option>
+          <option>Bank BCA</option>
+          <option>Bank BRI</option>
+        </select></TkField
       >
-      <label>Nomor rekening<input value="7123456789" /></label>
-      <label>Nomor DMI<input value="DMI-33.72.0012" /></label>
+      <TkField label="Nomor rekening" :error="errors.account"
+        ><input v-model="kycForm.account" inputmode="numeric"
+      /></TkField>
+      <TkField label="Nomor DMI" :error="errors.dmi"><input v-model="kycForm.dmi" /></TkField>
     </div>
-    <TkBtn icon="arrow">Simpan dan ajukan verifikasi</TkBtn>
+    <TkBtn icon="arrow" @click="submit">Simpan dan ajukan verifikasi</TkBtn>
   </TkCard>
   <TkLocked
-    v-if="status !== 'approved'"
+    v-if="tk.kycStatus !== 'approved'"
     text="Fitur donasi aktif setelah masjid terverifikasi."
     cta="Lihat status KYC"
   />
