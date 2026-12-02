@@ -1,3 +1,4 @@
+import { notifySessionExpired } from '@/services/sessionSync'
 import { fail, ok, type ServiceResult } from '@/services/shared'
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8080/api/v1'
@@ -88,7 +89,10 @@ async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight
 
   const refreshToken = getStoredRefreshToken()
-  if (!refreshToken) return null
+  if (!refreshToken) {
+    notifySessionExpired()
+    return null
+  }
 
   const persistLong =
     typeof window !== 'undefined' && window.localStorage.getItem(REFRESH_TOKEN_KEY) !== null
@@ -106,6 +110,8 @@ async function refreshAccessToken(): Promise<string | null> {
 
       if (!response.ok) {
         clearAuthTokens()
+        // Hanya penolakan dari server yang mengakhiri sesi; gangguan 5xx tidak.
+        if (response.status < 500) notifySessionExpired()
         return null
       }
 
@@ -118,6 +124,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
       if (!nextAccess) {
         clearAuthTokens()
+        notifySessionExpired()
         return null
       }
 

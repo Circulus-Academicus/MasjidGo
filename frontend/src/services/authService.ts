@@ -162,8 +162,17 @@ export async function updateMeProfile(
   return ok({ ...profile, city: patch.city })
 }
 
-export async function logoutRequest(): Promise<void> {
-  await apiClient.post('/auth/logout').catch(() => undefined)
+/**
+ * Meminta backend mencabut refresh token. Token dikirim di body karena token
+ * lokal sudah dihapus sebelum fungsi ini dipanggil.
+ */
+export async function logoutRequest(refreshToken?: string | null): Promise<void> {
+  if (refreshToken) {
+    await apiClient
+      .post('/auth/logout', { refresh_token: refreshToken }, { token: null, skipRefresh: true })
+      .catch(() => undefined)
+  }
+
   clearAuthTokens()
 }
 
