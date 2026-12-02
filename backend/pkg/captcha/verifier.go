@@ -66,18 +66,32 @@ func (v *Verifier) VerifyToken(ctx context.Context, token, remoteIP string) erro
 		return domain.ErrCaptchaInvalid
 	}
 
+	// Read latest provider & secret key from env so package-init order never locks stale/empty values
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("CAPTCHA_PROVIDER")))
+	if provider == "" {
+		provider = v.provider
+	}
+	if provider == "" {
+		provider = "turnstile"
+	}
+
+	secretKey := strings.TrimSpace(os.Getenv("CAPTCHA_SECRET_KEY"))
+	if secretKey == "" {
+		secretKey = v.secretKey
+	}
+
 	// If secret key is not set, allow token in dev/test mode
-	if v.secretKey == "" {
+	if secretKey == "" {
 		return nil
 	}
 
 	verifyURL := "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-	if v.provider == "recaptcha" {
+	if provider == "recaptcha" {
 		verifyURL = "https://www.google.com/recaptcha/api/siteverify"
 	}
 
 	form := url.Values{}
-	form.Set("secret", v.secretKey)
+	form.Set("secret", secretKey)
 	form.Set("response", token)
 	if remoteIP != "" {
 		form.Set("remoteip", remoteIP)

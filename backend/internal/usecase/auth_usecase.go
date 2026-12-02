@@ -12,7 +12,6 @@ import (
 	"github.com/kelompok-k04/masjidgo-backend/internal/delivery/http/middleware"
 	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
 	redisRepo "github.com/kelompok-k04/masjidgo-backend/internal/repository/redis"
-	"github.com/kelompok-k04/masjidgo-backend/pkg/captcha"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/mailer"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/validator"
 	"golang.org/x/crypto/bcrypt"
@@ -51,11 +50,6 @@ func NewAuthUsecase(
 
 // Register registers a new user with email verification link sent (does NOT issue JWT)
 func (u *AuthUsecase) Register(ctx context.Context, req *domain.RegisterRequest) (*domain.RegisterResponse, error) {
-	// 1. Verify CAPTCHA
-	if err := captcha.VerifyToken(req.CaptchaToken); err != nil {
-		return nil, err
-	}
-
 	phone, err := validator.NormalizePhone(req.Phone)
 	if err != nil {
 		return nil, domain.NewAppError(400, "INVALID_PHONE", err.Error())
@@ -178,11 +172,6 @@ func (u *AuthUsecase) VerifyEmail(ctx context.Context, token string) (*domain.Au
 
 // ResendVerification resends activation email with rate limit of 1x per 60 seconds per email
 func (u *AuthUsecase) ResendVerification(ctx context.Context, req *domain.ResendVerificationRequest) error {
-	// 1. Verify CAPTCHA
-	if err := captcha.VerifyToken(req.CaptchaToken); err != nil {
-		return err
-	}
-
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 
 	// 2. Rate limit check (60 seconds)
@@ -218,11 +207,6 @@ func (u *AuthUsecase) ResendVerification(ctx context.Context, req *domain.Resend
 
 // Login verifies credentials, checks email activation, and issues JWT
 func (u *AuthUsecase) Login(ctx context.Context, req *domain.LoginRequest) (*domain.AuthResponse, error) {
-	// 1. Verify CAPTCHA
-	if err := captcha.VerifyToken(req.CaptchaToken); err != nil {
-		return nil, err
-	}
-
 	var user *domain.User
 	var err error
 
