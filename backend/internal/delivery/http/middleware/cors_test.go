@@ -22,6 +22,12 @@ func TestNewCORS(t *testing.T) {
 			wantAllowed:    "https://masjid-go-eight.vercel.app",
 		},
 		{
+			name:           "concatenated origins without separator",
+			allowedOrigins: []string{"https://masjid-go-eight.vercel.apphttps://masjid-go-eight.vercel.apphttp://localhost:3000"},
+			requestOrigin:  "http://localhost:3000",
+			wantAllowed:    "http://localhost:3000",
+		},
+		{
 			name:           "mixed separators whitespace trailing slash and quotes",
 			allowedOrigins: []string{` "https://a.example.com/" | 'https://b.example.com' , https://a.example.com `},
 			requestOrigin:  "https://b.example.com",
