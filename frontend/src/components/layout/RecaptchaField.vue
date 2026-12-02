@@ -21,71 +21,124 @@ declare global {
   }
 }
 
+const RECAPTCHA_SCRIPT_SRC = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=id'
+const RECAPTCHA_POLL_INTERVAL_MS = 150
+const RECAPTCHA_LOAD_TIMEOUT_MS = 10_000
+
 // Promise dibuat di luar komponen agar dapat digunakan bersama
 // oleh halaman Login, Register, dan Verify Email.
 let scriptPromise: Promise<void> | null = null
 
+function hasRecaptchaRender(): boolean {
+  return typeof window.grecaptcha?.render === 'function'
+}
 
-function loadScript(): Promise<void> {
-  if (window.grecaptcha?.render) return Promise.resolve()
+function loadRecaptcha(): Promise<void> {
+  if (hasRecaptchaRender()) {
+    return Promise.resolve()
+  }
 
-  if (!scriptPromise) {
-    scriptPromise = new Promise<void>((resolve, reject) => {
-      const existing = document.querySelector<HTMLScriptElement>(
-        'script[data-masjidgo-recaptcha]',
-      )
+  if (scriptPromise) {
+    return scriptPromise
+  }
 
-      if (existing) {
-        // Script mungkin sudah selesai dimuat sebelum komponen ini dibuat.
-        if (window.grecaptcha?.render) {
-          resolve()
-          return
-        }
+  scriptPromise = new Promise<void>((resolve, reject) => {
+    let settled = false
+    let readyRegistered = false
+    let pollTimer: number | null = null
+    let timeoutTimer: number | null = null
+    let scriptEl: HTMLScriptElement | null = null
+    let createdScript = false
 
-        existing.addEventListener('load', () => resolve(), { once: true })
-        existing.addEventListener(
-          'error',
-          () => reject(new Error('Gagal memuat captcha')),
-          { once: true },
-        )
+    const cleanup = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer)
+        pollTimer = null
+      }
+      if (timeoutTimer !== null) {
+        window.clearTimeout(timeoutTimer)
+        timeoutTimer = null
+      }
+      if (scriptEl) {
+        scriptEl.removeEventListener('load', handleScriptLoad)
+        scriptEl.removeEventListener('error', handleScriptError)
+      }
+    }
+
+    const succeed = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve()
+    }
+
+    const fail = (reason: string, removeBrokenScript = false) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (removeBrokenScript && createdScript && scriptEl?.parentNode) {
+        scriptEl.parentNode.removeChild(scriptEl)
+      }
+      scriptPromise = null
+      reject(new Error(reason))
+    }
+
+    const tryReady = () => {
+      if (settled) return
+      if (hasRecaptchaRender()) {
+        succeed()
         return
       }
+      if (!readyRegistered && typeof window.grecaptcha?.ready === 'function') {
+        readyRegistered = true
+        window.grecaptcha.ready(() => {
+          if (hasRecaptchaRender()) {
+            succeed()
+          }
+        })
+      }
+    }
 
+    const handleScriptLoad = () => {
+      tryReady()
+    }
+
+    const handleScriptError = () => {
+      fail('Gagal memuat captcha', true)
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-masjidgo-recaptcha], script[src*="google.com/recaptcha/api.js"]',
+    )
+
+    if (existing) {
+      scriptEl = existing
+    } else {
       const script = document.createElement('script')
-      script.src = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=id'
+      script.src = RECAPTCHA_SCRIPT_SRC
       script.async = true
       script.defer = true
       script.dataset.masjidgoRecaptcha = 'true'
-
-      script.addEventListener('load', () => resolve(), { once: true })
-      script.addEventListener(
-        'error',
-        () => reject(new Error('Gagal memuat captcha')),
-        { once: true },
-      )
-
-      document.head.appendChild(script)
-    }).catch((error): void => {
-      scriptPromise = null
-      throw error
-    })
-  }
-
-  return scriptPromise
-}
-
-
-function waitForRecaptchaReady(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const grecaptcha = window.grecaptcha
-
-    if (!grecaptcha?.ready || !grecaptcha.render) {
-      reject(new Error('API reCAPTCHA belum tersedia'))
-      return
+      createdScript = true
+      scriptEl = script
     }
 
-    grecaptcha.ready(resolve)
+    scriptEl.addEventListener('load', handleScriptLoad)
+    scriptEl.addEventListener('error', handleScriptError)
+
+    if (createdScript) {
+      document.head.appendChild(scriptEl)
+    }
+
+    tryReady()
+
+    pollTimer = window.setInterval(tryReady, RECAPTCHA_POLL_INTERVAL_MS)
+    timeoutTimer = window.setTimeout(() => {
+      fail('API reCAPTCHA tidak siap dalam batas waktu')
+    }, RECAPTCHA_LOAD_TIMEOUT_MS)
   })
+
+  return scriptPromise
 }
 
 const props = withDefaults(
@@ -129,8 +182,7 @@ async function renderWidget() {
   errorMessage.value = ''
 
   try {
-    await loadScript()
-    await waitForRecaptchaReady()
+    await loadRecaptcha()
 
     // Jangan render jika komponen sudah dilepas atau prosesnya sudah diganti.
     if (
