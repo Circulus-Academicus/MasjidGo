@@ -2,9 +2,10 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { useLoadState } from '@/composables/useLoadState'
+import { claimVoucherRequest, rsvpEventRequest } from '@/services/eventService'
 import { fetchTicketSeeds } from '@/services/ticketService'
 import { useEventStore } from '@/stores/events'
-import type { Ticket, TicketCategory, TicketSeed } from '@/types/jamaah'
+import type { EntityId, Ticket, TicketCategory, TicketSeed } from '@/types/jamaah'
 import { buildTicket, makeBookingCode } from '@/utils/event'
 
 type Attendee = { name: string; email?: string }
@@ -38,31 +39,34 @@ export const useTicketStore = defineStore('tickets', () => {
     () => tickets.value.filter((ticket) => ticket.status === 'Akan Datang').length,
   )
 
-  function getById(id: number) {
-    return tickets.value.find((ticket) => ticket.id === id)
+  function getById(id: EntityId) {
+    return tickets.value.find((ticket) => String(ticket.id) === String(id))
   }
 
   /** Tiket aktif untuk kegiatan tertentu; dipakai untuk mencegah daftar ganda. */
-  function findFor(category: TicketCategory, eventId: number) {
+  function findFor(category: TicketCategory, eventId: EntityId) {
     return tickets.value.find(
       (ticket) =>
         ticket.category === category &&
-        ticket.eventId === eventId &&
+        String(ticket.eventId) === String(eventId) &&
         ticket.status !== 'Dibatalkan',
     )
   }
 
   function nextId() {
-    return records.value.reduce((max, record) => Math.max(max, record.id), 0) + 1
+    return records.value.reduce((max, record) => Math.max(max, Number(record.id) || 0), 0) + 1
   }
 
-  function registerKajian(kajianId: number, attendee: Attendee): Ticket | null {
+  async function registerKajian(kajianId: EntityId, attendee: Attendee): Promise<Ticket | null> {
     const kajian = events.getKajianById(kajianId)
 
     if (!kajian || kajian.status !== 'Pendaftaran Dibuka') return null
     if (findFor('Kajian', kajianId)) return null
 
-    const id = nextId()
+    const res = await rsvpEventRequest(kajianId)
+    if (!res.ok) return null
+
+    const id = res.data.id || nextId()
     const record: TicketSeed = {
       id,
       title: kajian.title,
@@ -70,7 +74,7 @@ export const useTicketStore = defineStore('tickets', () => {
       mosque: kajian.mosque,
       dateISO: kajian.dateISO,
       time: kajian.time,
-      bookingCode: makeBookingCode('KJ', kajian.dateISO, id),
+      bookingCode: makeBookingCode('KJ', kajian.dateISO, Number(id) || 1),
       category: 'Kajian',
       eventId: kajian.id,
       location: `${kajian.location}, ${kajian.city}`,
@@ -84,13 +88,19 @@ export const useTicketStore = defineStore('tickets', () => {
     return buildTicket(record)
   }
 
-  function claimJumatBerkah(jumatBerkahId: number, attendee: Attendee): Ticket | null {
+  async function claimJumatBerkah(
+    jumatBerkahId: EntityId,
+    attendee: Attendee,
+  ): Promise<Ticket | null> {
     const item = events.getJumatBerkahById(jumatBerkahId)
 
     if (!item || item.status !== 'Kupon Tersedia') return null
     if (findFor('Jumat Berkah', jumatBerkahId)) return null
 
-    const id = nextId()
+    const res = await claimVoucherRequest(jumatBerkahId)
+    if (!res.ok) return null
+
+    const id = res.data.claim_id || nextId()
     const record: TicketSeed = {
       id,
       title: item.title,
@@ -98,7 +108,7 @@ export const useTicketStore = defineStore('tickets', () => {
       mosque: item.mosque,
       dateISO: item.dateISO,
       time: item.time,
-      bookingCode: makeBookingCode('JB', item.dateISO, id),
+      bookingCode: makeBookingCode('JB', item.dateISO, Number(id) || 1),
       category: 'Jumat Berkah',
       eventId: item.id,
       location: `${item.location}, ${item.city}`,

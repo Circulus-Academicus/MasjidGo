@@ -47,7 +47,7 @@ const activeTab = ref<'kajian' | 'jumat' | 'donasi'>('kajian')
 const isBookmarked = ref(false)
 const isExpanded = ref(false)
 
-const mosque = computed(() => mosqueStore.getById(Number(route.params.id)))
+const mosque = computed(() => mosqueStore.getById(String(route.params.id)))
 
 const mosqueKajian = computed(() =>
   mosque.value ? events.upcomingKajian.filter((kajian) => kajian.mosqueId === mosque.value?.id) : [],
@@ -64,7 +64,7 @@ const mosqueDonations = computed(() => {
 
   if (!mosque.value || !list.length) return []
 
-  return [list[mosque.value.id % list.length]].filter((donation) => donation !== undefined)
+  return list.filter((donation) => String(donation.mosqueId) === String(mosque.value?.id))
 })
 
 async function shareMosque() {

@@ -15,6 +15,7 @@ export type MosqueApplicationInput = {
   phone: string
   note: string
   proof: ProofFileInfo
+  proofFile?: File
 }
 
 export type MosqueApplication = MosqueApplicationInput & {

@@ -2,12 +2,13 @@
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import type { EntityId } from '@/types/jamaah'
 
 defineProps<{
   title: string
   summary: string
   mosque: string
-  mosqueId: number
+  mosqueId: EntityId
   verified: boolean
   menu: string
   date: string
