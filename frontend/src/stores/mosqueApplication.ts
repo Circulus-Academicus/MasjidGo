@@ -1,7 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
-import { submitMosqueApplication } from '@/services/mosqueApplicationService'
+import {
+  fetchMosqueApplication,
+  submitMosqueApplication,
+} from '@/services/mosqueApplicationService'
 import type { ServiceResult } from '@/services/shared'
 import { useAuthStore } from '@/stores/auth'
 import type { MosqueApplication, MosqueApplicationInput } from '@/types/mosqueApplication'
@@ -36,8 +39,8 @@ function load(key: string): MosqueApplication | null {
 }
 
 /**
- * Pengajuan pendaftaran masjid milik jamaah yang sedang masuk (satu per akun).
- * Sementara disimpan di perangkat; saat API tersedia, ganti dengan data dari server.
+ * Pengajuan pendaftaran masjid milik jamaah yang sedang masuk. Data diambil
+ * dari `GET /me/mosques`; localStorage hanya dipakai sebagai cache tampilan.
  */
 export const useMosqueApplicationStore = defineStore('mosqueApplication', () => {
   const auth = useAuthStore()
@@ -46,20 +49,6 @@ export const useMosqueApplicationStore = defineStore('mosqueApplication', () => 
 
   const storageKey = computed(() =>
     auth.isLoggedIn ? `${STORAGE_PREFIX}${auth.profile.email.toLowerCase()}` : null,
-  )
-
-  // Muat ulang saat akun berganti (masuk/keluar).
-  watch(
-    storageKey,
-    (key) => {
-      application.value = key ? load(key) : null
-    },
-    { immediate: true },
-  )
-
-  /** Boleh mengajukan bila belum pernah mengajukan atau pengajuan sebelumnya ditolak. */
-  const canApply = computed(
-    () => application.value === null || application.value.status === 'Ditolak',
   )
 
   function persist() {
@@ -78,6 +67,33 @@ export const useMosqueApplicationStore = defineStore('mosqueApplication', () => 
     }
   }
 
+  async function refresh(): Promise<void> {
+    if (!auth.isLoggedIn) return
+
+    const result = await fetchMosqueApplication()
+
+    if (!result.ok) return
+
+    application.value = result.data
+    persist()
+  }
+
+  // Muat ulang saat akun berganti (masuk/keluar).
+  watch(
+    storageKey,
+    (key) => {
+      application.value = key ? load(key) : null
+
+      if (key) void refresh()
+    },
+    { immediate: true },
+  )
+
+  /** Boleh mengajukan bila belum pernah mengajukan atau pengajuan sebelumnya ditolak. */
+  const canApply = computed(
+    () => application.value === null || application.value.status === 'Ditolak',
+  )
+
   async function submit(
     input: MosqueApplicationInput,
   ): Promise<ServiceResult<MosqueApplication>> {
@@ -92,10 +108,5 @@ export const useMosqueApplicationStore = defineStore('mosqueApplication', () => 
     return result
   }
 
-  function cancel() {
-    application.value = null
-    persist()
-  }
-
-  return { application, canApply, submit, cancel }
+  return { application, canApply, refresh, submit }
 })

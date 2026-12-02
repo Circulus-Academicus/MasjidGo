@@ -60,7 +60,9 @@ defineEmits<{
         <AppIcon name="heart" :size="16" class="mt-0.5 shrink-0 text-primary" />
 
         <div class="min-w-0">
-          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">Menu</p>
+          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">
+            Menu
+          </p>
           <p class="text-sm font-semibold text-text">{{ menu }}</p>
         </div>
       </div>
@@ -83,7 +85,9 @@ defineEmits<{
         <AppIcon name="mapPin" :size="16" class="mt-0.5 shrink-0 text-primary" />
 
         <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">Lokasi</p>
+          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">
+            Lokasi
+          </p>
           <p class="mt-0.5 text-sm font-semibold text-text">{{ location }}</p>
           <p class="text-xs text-text-secondary">{{ city }}</p>
 

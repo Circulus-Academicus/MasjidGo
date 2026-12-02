@@ -109,7 +109,7 @@ async function copyBookingCode() {
 
             <!-- QR -->
             <aside class="space-y-4">
-              <TicketQrCard :ticket-id="ticket.id" :category="ticket.category" />
+              <TicketQrCard :ticket="ticket" />
             </aside>
           </div>
         </div>

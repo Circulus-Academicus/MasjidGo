@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
-import { defaultTasbihPreset, tasbihPresets } from '@/mocks/dzikir'
+import { defaultTasbihPreset, tasbihPresets } from '@/constants/dzikir'
 
 const STORAGE_KEY = 'masjidgo:tasbih'
 const DEFAULT_TARGET = 33

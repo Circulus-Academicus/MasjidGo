@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -11,6 +11,7 @@ import MosqueApplicationCard from '@/components/jamaah/profile/MosqueApplication
 import ProfileMenuList, { type SettingKey } from '@/components/jamaah/profile/ProfileMenuList.vue'
 import ProfileSettingModal from '@/components/jamaah/profile/ProfileSettingModal.vue'
 import { useToast } from '@/composables/useToast'
+import { fetchUserDonations } from '@/services/donationService'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketStore } from '@/stores/tickets'
 
@@ -23,28 +24,46 @@ ticketStore.ensureLoaded()
 const auth = useAuthStore()
 const profile = computed(() => auth.profile)
 const activeModal = ref<SettingKey | null>(null)
+const donationCount = ref<number | string>('–')
+
+const kajianCount = computed(() => {
+  if (ticketStore.status !== 'success') return '–'
+
+  return ticketStore.tickets.filter((ticket) => ticket.category === 'Kajian').length
+})
 
 const stats = computed<{ label: string; value: number | string; icon: IconName; amber?: boolean }[]>(() => [
-  { label: 'Kajian diikuti', value: profile.value.stats.kajian, icon: 'bookOpen' },
+  { label: 'Kajian diikuti', value: kajianCount.value, icon: 'bookOpen' },
   {
     label: 'Tiket aktif',
     value: ticketStore.status === 'success' ? ticketStore.activeCount : '–',
     icon: 'ticket',
   },
-  { label: 'Program donasi', value: profile.value.stats.donasi, icon: 'wallet', amber: true },
+  { label: 'Program donasi', value: donationCount.value, icon: 'wallet', amber: true },
 ])
 
-function handleSaveProfile(payload: { name: string; phone: string; city: string }) {
+onMounted(async () => {
+  const result = await fetchUserDonations()
+
+  if (result.ok) donationCount.value = result.data.length
+})
+
+async function handleSaveProfile(payload: { name: string; phone: string; city: string }) {
   if (!payload.name.trim()) {
     show('Nama tidak boleh kosong ya.', 'warning')
     return
   }
 
-  auth.updateProfile({
+  const result = await auth.updateProfile({
     name: payload.name.trim(),
     phone: payload.phone.trim() || profile.value.phone,
     city: payload.city.trim() || profile.value.city,
   })
+
+  if (!result.ok) {
+    show(result.message, 'warning')
+    return
+  }
 
   activeModal.value = null
   show('Perubahan profil berhasil disimpan.', 'success')

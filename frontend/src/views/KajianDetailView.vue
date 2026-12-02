@@ -18,7 +18,7 @@ import { useEventActions } from '@/composables/useEventActions'
 import { useToast } from '@/composables/useToast'
 import { useEventStore } from '@/stores/events'
 import { useTicketStore } from '@/stores/tickets'
-import type { Ticket } from '@/types/jamaah'
+import type { EntityId, Ticket } from '@/types/jamaah'
 import { combineStatus } from '@/utils/loadStatus'
 
 type CtaState = 'open' | 'registered' | 'full' | 'ended'
@@ -83,20 +83,20 @@ function handleCta() {
   showRegistrationModal.value = true
 }
 
-async function submitRegistration(attendee: { name: string; email: string }) {
+async function submitRegistration() {
   if (!kajian.value) return
 
-  const ticket = await ticketStore.registerKajian(kajian.value.id, attendee)
+  const result = await ticketStore.registerKajian(kajian.value.id)
 
-  if (!ticket) {
-    show('Pendaftaran belum berhasil. Muat ulang halaman lalu coba lagi.', 'warning')
+  if (!result.ok) {
+    show(result.message, 'warning')
     return
   }
 
-  createdTicket.value = ticket
+  createdTicket.value = result.data
 }
 
-function viewTicket(ticketId: number | string) {
+function viewTicket(ticketId: EntityId) {
   showRegistrationModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }
@@ -195,7 +195,7 @@ function handleOpenMaps() {
           :time="kajian.time"
           :location="`${kajian.location}, ${kajian.city}`"
           :remaining="remainingSeats"
-          :ticket-id="createdTicket?.id"
+          :ticket-id="createdTicket ? String(createdTicket.id) : undefined"
           @close="showRegistrationModal = false"
           @submit="submitRegistration"
           @view-ticket="viewTicket"

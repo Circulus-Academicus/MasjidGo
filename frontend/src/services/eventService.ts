@@ -1,161 +1,95 @@
-import { authMosqueImage } from '@/mocks/mosques'
 import { apiClient } from '@/services/apiClient'
-import type { BackendMosque } from '@/services/mosqueService'
+import type { ApiEvent, ApiMosque, ApiVoucherCampaign } from '@/services/apiTypes'
+import {
+  mapApiEventToKajianSeed,
+  mapApiVoucherCampaignToJumatSeed,
+} from '@/services/mappers'
 import { ok, type ServiceResult } from '@/services/shared'
-import type { EntityId, JumatBerkahSeed, KajianSeed } from '@/types/jamaah'
+import type { JumatBerkahSeed, KajianSeed } from '@/types/jamaah'
 
-export interface BackendVoucherCampaign {
-  id: string
-  mosque_id: string
-  event_id?: string
-  title: string
-  sponsor_name?: string
-  quota_total: number
-  quota_claimed: number
-  claim_opens_at: string
-  status: 'scheduled' | 'open' | 'closed'
-  mosque?: BackendMosque
+export type EventSeeds = {
+  kajian: KajianSeed[]
+  jumatBerkah: JumatBerkahSeed[]
 }
 
-export interface BackendEvent {
-  id: string
-  mosque_id: string
-  title: string
-  speaker: string
-  starts_at: string
-  quota: number
-  status: 'draft' | 'published' | 'closed'
-  moderation_status: string
-  registered_count?: number
-  mosque?: BackendMosque
-  voucher_campaign?: BackendVoucherCampaign
-}
-
-function extractCity(address?: string): string {
-  if (!address) return 'Indonesia'
-  const parts = address
-    .split(',')
-    .map((p) => p.trim())
-    .filter(Boolean)
-  return parts.length > 1 ? (parts[parts.length - 1] ?? 'Indonesia') : 'Indonesia'
-}
-
-function formatWibTime(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '00:00 WIB'
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm} WIB`
-}
-
-function toDateISO(iso: string): string {
-  return iso.slice(0, 10)
-}
-
-export function mapBackendEvent(e: BackendEvent): KajianSeed {
-  const mosqueName = e.mosque?.name ?? 'Masjid'
-  const address = e.mosque?.address ?? 'Lokasi Masjid'
-
-  return {
-    id: e.id,
-    title: e.title,
-    summary: `Kajian bersama ${e.speaker} di ${mosqueName}.`,
-    description: `Kajian bersama ${e.speaker} bertempat di ${mosqueName} (${address}).`,
-    speaker: e.speaker,
-    speakerRole: 'Pemateri',
-    mosqueId: e.mosque_id,
-    mosque: mosqueName,
-    category: 'Kajian',
-    dateISO: toDateISO(e.starts_at),
-    time: formatWibTime(e.starts_at),
-    location: address,
-    city: extractCity(address),
-    image: authMosqueImage,
-    registered: e.registered_count ?? 0,
-    quota: e.quota,
-    isOnline: false,
-    verified: e.mosque?.status === 'verified',
-  }
-}
-
-export function mapBackendVoucherCampaign(
-  v: BackendVoucherCampaign,
-  fallbackMosque?: BackendMosque,
-): JumatBerkahSeed {
-  const mosque = v.mosque ?? fallbackMosque
-  const mosqueName = mosque?.name ?? 'Masjid'
-  const address = mosque?.address ?? 'Lokasi Masjid'
-
-  return {
-    id: v.id,
-    title: v.title,
-    summary: v.sponsor_name ? `Didukung oleh ${v.sponsor_name}` : 'Program berbagi Jumat Berkah',
-    description: `Kupon Jumat Berkah di ${mosqueName}${v.sponsor_name ? ` bersama ${v.sponsor_name}` : ''}.`,
-    mosqueId: v.mosque_id,
-    mosque: mosqueName,
-    menu: v.sponsor_name ? `Paket Jumat Berkah (${v.sponsor_name})` : 'Paket makanan Jumat Berkah',
-    dateISO: toDateISO(v.claim_opens_at),
-    time: formatWibTime(v.claim_opens_at),
-    location: address,
-    city: extractCity(address),
-    image: authMosqueImage,
-    claimed: v.quota_claimed,
-    quota: v.quota_total,
-    verified: mosque?.status === 'verified',
-  }
-}
-
-export async function fetchEventSeeds(): Promise<
-  ServiceResult<{ kajian: KajianSeed[]; jumatBerkah: JumatBerkahSeed[] }>
-> {
-  const [eventsRes, mosquesRes] = await Promise.all([
-    apiClient.get<BackendEvent[]>('/events?status=published'),
-    apiClient.get<BackendMosque[]>('/mosques?status=verified'),
-  ])
-
-  if (!eventsRes.ok) return eventsRes
-
-  const events = Array.isArray(eventsRes.data) ? eventsRes.data : []
-  const kajian = events.map(mapBackendEvent)
-
-  const voucherMap = new Map<string, JumatBerkahSeed>()
-  for (const e of events) {
-    if (e.voucher_campaign) {
-      voucherMap.set(e.voucher_campaign.id, mapBackendVoucherCampaign(e.voucher_campaign, e.mosque))
-    }
-  }
-
-  // Ambil juga kampanye voucher per masjid terverifikasi (maks 10 masjid pertama agar ringan).
-  if (mosquesRes.ok && Array.isArray(mosquesRes.data)) {
-    const voucherResults = await Promise.all(
-      mosquesRes.data.slice(0, 10).map(async (m) => ({
-        mosque: m,
-        res: await apiClient.get<BackendVoucherCampaign[]>(`/mosques/${m.id}/voucher-campaigns`),
-      })),
-    )
-
-    for (const { mosque, res } of voucherResults) {
-      if (res.ok && Array.isArray(res.data)) {
-        for (const v of res.data) {
-          if (!voucherMap.has(v.id)) {
-            voucherMap.set(v.id, mapBackendVoucherCampaign(v, mosque))
-          }
-        }
-      }
-    }
-  }
-
-  return ok({ kajian, jumatBerkah: Array.from(voucherMap.values()) })
-}
-
-export async function rsvpEventRequest(eventId: EntityId): Promise<ServiceResult<{ id: string }>> {
-  return apiClient.post<{ id: string }>(`/events/${eventId}/rsvp`)
-}
-
-export async function claimVoucherRequest(
-  campaignId: EntityId,
-): Promise<ServiceResult<{ claim_id: string; status: string; message: string }>> {
-  return apiClient.post<{ claim_id: string; status: string; message: string }>(
-    `/voucher-campaigns/${campaignId}/claim`,
+async function fetchCampaignsForMosque(mosqueId: string): Promise<ApiVoucherCampaign[]> {
+  const result = await apiClient.get<ApiVoucherCampaign[] | null>(
+    `/mosques/${mosqueId}/voucher-campaigns`,
   )
+
+  return result.ok ? (result.data ?? []) : []
+}
+
+/**
+ * Menggabungkan kajian (`/events`) dan Jumat Berkah (`/mosques/:id/voucher-campaigns`).
+ * Backend belum menyediakan daftar kampanye voucher global, jadi kampanye diambil
+ * per masjid. Kegiatan yang sudah punya kampanye voucher tampil sebagai Jumat Berkah.
+ */
+export async function fetchEventSeeds(): Promise<ServiceResult<EventSeeds>> {
+  const eventsResult = await apiClient.get<ApiEvent[] | null>(
+    '/events?status=published&limit=50',
+  )
+
+  if (!eventsResult.ok) return eventsResult
+
+  const events = eventsResult.data ?? []
+  const mosquesResult = await apiClient.get<ApiMosque[]>('/mosques?limit=50')
+  const mosques = mosquesResult.ok ? (mosquesResult.data ?? []) : []
+
+  const campaignsById = new Map<string, ApiVoucherCampaign>()
+  const eventsById = new Map(events.map((event) => [event.id, event] as const))
+
+  for (const event of events) {
+    if (event.voucher_campaign) {
+      campaignsById.set(event.voucher_campaign.id, {
+        ...event.voucher_campaign,
+        event,
+        mosque: event.voucher_campaign.mosque ?? event.mosque,
+      })
+    }
+  }
+
+  const campaignLists = await Promise.allSettled(
+    mosques.map((mosque) => fetchCampaignsForMosque(mosque.id)),
+  )
+
+  for (const settled of campaignLists) {
+    if (settled.status !== 'fulfilled') continue
+
+    for (const campaign of settled.value) {
+      const existing = campaignsById.get(campaign.id)
+      const event =
+        campaign.event ??
+        existing?.event ??
+        (campaign.event_id ? eventsById.get(campaign.event_id) : undefined) ??
+        null
+
+      campaignsById.set(campaign.id, {
+        ...existing,
+        ...campaign,
+        event,
+        mosque:
+          campaign.mosque ??
+          existing?.mosque ??
+          (event?.mosque as ApiMosque | undefined) ??
+          mosques.find((mosque) => mosque.id === campaign.mosque_id) ??
+          null,
+      })
+    }
+  }
+
+  const voucherEventIds = new Set<string>()
+
+  for (const campaign of campaignsById.values()) {
+    if (campaign.event_id) voucherEventIds.add(campaign.event_id)
+    if (campaign.event?.id) voucherEventIds.add(campaign.event.id)
+  }
+
+  const kajian = events
+    .filter((event) => !event.voucher_campaign && !voucherEventIds.has(event.id))
+    .map(mapApiEventToKajianSeed)
+
+  const jumatBerkah = [...campaignsById.values()].map(mapApiVoucherCampaignToJumatSeed)
+
+  return ok({ kajian, jumatBerkah })
 }

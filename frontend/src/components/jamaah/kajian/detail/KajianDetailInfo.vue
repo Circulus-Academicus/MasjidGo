@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
@@ -39,7 +40,9 @@ defineEmits<{
         <AppIcon name="user" :size="16" class="mt-0.5 shrink-0 text-primary" />
 
         <div class="min-w-0">
-          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">Pemateri</p>
+          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">
+            Pemateri
+          </p>
           <p class="truncate text-sm font-semibold text-text">{{ speaker }}</p>
           <p class="text-xs text-text-muted">{{ speakerRole }}</p>
         </div>
@@ -79,7 +82,9 @@ defineEmits<{
           </p>
           <p class="mt-0.5 text-sm font-semibold text-text">{{ date }}</p>
           <p class="text-xs text-text-secondary">{{ time }}</p>
-          <span v-if="isOnline" class="badge badge-info mt-1.5">Tersedia online</span>
+          <span v-if="isOnline" class="badge badge-info mt-1.5">
+            Tersedia online
+          </span>
         </div>
       </div>
 
@@ -87,7 +92,9 @@ defineEmits<{
         <AppIcon name="mapPin" :size="16" class="mt-0.5 shrink-0 text-primary" />
 
         <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">Lokasi</p>
+          <p class="text-[11px] font-medium tracking-wide text-text-muted uppercase">
+            Lokasi
+          </p>
           <p class="mt-0.5 text-sm font-semibold text-text">{{ location }}</p>
           <p class="text-xs text-text-secondary">{{ city }}</p>
 

@@ -1,15 +1,4 @@
-import type { JamaahProfile, PrayerTime } from '@/types/jamaah'
-
-/** Jadwal salat dummy (contoh untuk Surakarta). */
-export const prayerCity = 'Surakarta, Jawa Tengah'
-
-export const prayerTimes: PrayerTime[] = [
-  { name: 'Subuh', time: '04:22' },
-  { name: 'Dzuhur', time: '11:48' },
-  { name: 'Ashar', time: '15:12' },
-  { name: 'Maghrib', time: '17:55' },
-  { name: 'Isya', time: '19:06' },
-]
+import type { JamaahProfile } from '@/types/jamaah'
 
 /** Profil kosong yang dipakai selama pengguna belum masuk. */
 export const guestProfile: JamaahProfile = {

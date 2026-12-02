@@ -18,7 +18,7 @@ import { useEventActions } from '@/composables/useEventActions'
 import { useToast } from '@/composables/useToast'
 import { useEventStore } from '@/stores/events'
 import { useTicketStore } from '@/stores/tickets'
-import type { Ticket } from '@/types/jamaah'
+import type { EntityId, Ticket } from '@/types/jamaah'
 import { combineStatus } from '@/utils/loadStatus'
 
 type CtaState = 'open' | 'claimed' | 'empty' | 'ended'
@@ -83,20 +83,20 @@ function handleCta() {
   showClaimModal.value = true
 }
 
-async function submitClaim(attendee: { name: string; email: string }) {
+async function submitClaim() {
   if (!item.value) return
 
-  const ticket = await ticketStore.claimJumatBerkah(item.value.id, attendee)
+  const result = await ticketStore.claimJumatBerkah(item.value.id)
 
-  if (!ticket) {
-    show('Kupon belum bisa diambil. Muat ulang halaman lalu coba lagi.', 'warning')
+  if (!result.ok) {
+    show(result.message, 'warning')
     return
   }
 
-  createdTicket.value = ticket
+  createdTicket.value = result.data
 }
 
-function viewTicket(ticketId: number | string) {
+function viewTicket(ticketId: EntityId) {
   showClaimModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }
@@ -207,7 +207,7 @@ function handleOpenMaps() {
           :time="item.time"
           :location="`${item.location}, ${item.city}`"
           :remaining="remainingCoupons"
-          :ticket-id="createdTicket?.id"
+          :ticket-id="createdTicket ? String(createdTicket.id) : undefined"
           @close="showClaimModal = false"
           @submit="submitClaim"
           @view-ticket="viewTicket"

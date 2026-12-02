@@ -1,72 +1,108 @@
-import { authMosqueImage } from '@/mocks/mosques'
 import { apiClient } from '@/services/apiClient'
-import type { BackendMosque } from '@/services/mosqueService'
-import { ok, type ServiceResult } from '@/services/shared'
+import type {
+  ApiCreateDonationResponse,
+  ApiDonation,
+  ApiDonationCampaign,
+} from '@/services/apiTypes'
+import { mapDonationCampaign } from '@/services/mappers'
+import { fail, ok, type ServiceResult } from '@/services/shared'
 import type { Donation, EntityId } from '@/types/jamaah'
 
-export interface BackendDonationCampaign {
-  id: string
-  mosque_id: string
-  title: string
-  target_amount: number
-  collected_amount: number
-  status: 'active' | 'completed' | 'closed'
-  mosque?: BackendMosque
-}
-
-export interface CreateDonationResponse {
-  donation_id: string
-  amount: number
-  channel: 'qris' | 'ewallet'
-  status: 'pending' | 'paid' | 'failed' | 'expired'
-  qr_string?: string
-  gateway_ref: string
-}
-
-export interface BackendDonation {
-  id: string
-  campaign_id: string
-  amount: number
-  channel: string
-  status: 'pending' | 'paid' | 'failed' | 'expired'
-  created_at: string
-  paid_at?: string
-  campaign?: BackendDonationCampaign
-}
-
-function mapCampaignToDonation(c: BackendDonationCampaign): Donation {
-  return {
-    id: c.id,
-    mosqueId: c.mosque_id,
-    title: c.title,
-    organizer: c.mosque?.name ?? 'Masjid',
-    description: `Program donasi resmi ${c.mosque?.name ?? 'masjid'}.`,
-    image: authMosqueImage,
-    collected: c.collected_amount,
-    target: c.target_amount,
-    donors: 0,
-    daysLeft: 30,
-  }
-}
-
+/** Program donasi publik dari GET /donation-campaigns. */
 export async function fetchDonations(): Promise<ServiceResult<Donation[]>> {
-  const res = await apiClient.get<BackendDonationCampaign[]>('/donation-campaigns')
-  if (!res.ok) return res
+  const result = await apiClient.get<ApiDonationCampaign[] | null>(
+    '/donation-campaigns?limit=100',
+  )
 
-  const list = Array.isArray(res.data) ? res.data : []
-  return ok(list.map(mapCampaignToDonation))
+  if (!result.ok) return result
+
+  return ok((result.data ?? []).map(mapDonationCampaign))
 }
 
+/** Donasi milik pengguna dari GET /me/donations. */
+export async function fetchUserDonations(): Promise<ServiceResult<ApiDonation[]>> {
+  const result = await apiClient.get<ApiDonation[] | null>('/me/donations')
+
+  if (!result.ok) return result
+
+  return ok(result.data ?? [])
+}
+
+/** Alias untuk kompatibilitas dengan pemanggil dari versi main. */
+export async function fetchMyDonations(): Promise<ServiceResult<ApiDonation[]>> {
+  return fetchUserDonations()
+}
+
+function makeIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+}
+
+export type DonationCheckout = {
+  donationId: string
+  amount: number
+  status: string
+  qrString?: string
+  gatewayRef: string
+}
+
+/**
+ * Membuat donasi QRIS.
+ * Header Idempotency-Key wajib menurut backend.
+ * Token CAPTCHA dikirim melalui header dan body.
+ */
+export async function createDonation(input: {
+  campaignId: string
+  amount: number
+  captchaToken?: string
+}): Promise<ServiceResult<DonationCheckout>> {
+  if (input.amount < 1000) {
+    return fail('Nominal donasi minimal Rp1.000.')
+  }
+
+  const idempotencyKey = makeIdempotencyKey()
+
+  const result = await apiClient.post<ApiCreateDonationResponse>(
+    '/donations',
+    {
+      campaign_id: input.campaignId,
+      amount: input.amount,
+      channel: 'qris',
+      captcha_token: input.captchaToken || undefined,
+    },
+    {
+      idempotencyKey,
+      captchaToken: input.captchaToken,
+      skipRefresh: true,
+    },
+  )
+
+  if (!result.ok) return result
+
+  return ok({
+    donationId: result.data.donation_id,
+    amount: result.data.amount,
+    status: result.data.status,
+    qrString: result.data.qr_string ?? undefined,
+    gatewayRef: result.data.gateway_ref,
+  })
+}
+
+/** Membuat permintaan donasi untuk alur pembayaran QRIS terbaru. */
 export async function createDonationRequest(input: {
   campaignId: EntityId
   amount: number
-}): Promise<ServiceResult<CreateDonationResponse>> {
-  const idempotencyKey =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `don-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}): Promise<ServiceResult<ApiCreateDonationResponse>> {
+  if (input.amount < 1000) {
+    return fail('Nominal donasi minimal Rp1.000.')
+  }
 
-  return apiClient.post<CreateDonationResponse>(
+  const idempotencyKey = makeIdempotencyKey()
+
+  return apiClient.post<ApiCreateDonationResponse>(
     '/donations',
     {
       campaign_id: String(input.campaignId),
@@ -77,12 +113,11 @@ export async function createDonationRequest(input: {
   )
 }
 
+/** Memeriksa status pembayaran donasi. */
 export async function fetchDonationStatus(
   donationId: string,
-): Promise<ServiceResult<BackendDonation>> {
-  return apiClient.get<BackendDonation>(`/donations/${donationId}`)
-}
-
-export async function fetchMyDonations(): Promise<ServiceResult<BackendDonation[]>> {
-  return apiClient.get<BackendDonation[]>('/me/donations')
+): Promise<ServiceResult<ApiDonation>> {
+  return apiClient.get<ApiDonation>(
+    `/donations/${encodeURIComponent(donationId)}`,
+  )
 }

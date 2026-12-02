@@ -2,17 +2,26 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { guestProfile } from '@/mocks/profile'
-import { clearAuthTokens, getStoredAccessToken, getStoredRefreshToken } from '@/services/apiClient'
+import {
+  clearStoredTokens,
+  getStoredAccessToken,
+  getStoredRefreshToken,
+  setStoredTokens,
+} from '@/services/apiClient'
+import type { ApiRegisterResponse } from '@/services/apiTypes'
 import {
   changePasswordRequest,
-  fetchMeProfile,
+  fetchProfileRequest,
   forgotPasswordRequest,
   loginRequest,
   logoutRequest,
   registerRequest,
+  resendVerificationRequest,
   resetPasswordRequest,
-  updateMeProfile,
+  updateProfileRequest,
+  verifyEmailRequest,
 } from '@/services/authService'
+import { mapApiUser } from '@/services/mappers'
 import { broadcastLogout } from '@/services/sessionSync'
 import type { ServiceResult } from '@/services/shared'
 import type { JamaahProfile } from '@/types/jamaah'
@@ -84,8 +93,9 @@ function clearSession() {
 }
 
 /**
- * Sesi jamaah. Hanya data profil yang disimpan di perangkat; kata sandi tidak
- * pernah disimpan. Verifikasi sesungguhnya dilakukan backend lewat `authService`.
+ * Sesi jamaah. Profil disimpan di perangkat untuk tampilan cepat, sedangkan
+ * sesi sesungguhnya memakai access/refresh token dari backend. Kata sandi tidak
+ * pernah disimpan.
  */
 export const useAuthStore = defineStore('auth', () => {
   const saved = readSession()
@@ -98,9 +108,14 @@ export const useAuthStore = defineStore('auth', () => {
   /** Profil aktif; berisi data kosong bila belum masuk. */
   const profile = computed(() => user.value ?? guestProfile)
 
-  function startSession(next: JamaahProfile, persistLong: boolean) {
+  function startSession(
+    next: JamaahProfile,
+    tokens: { accessToken: string; refreshToken: string },
+    persistLong: boolean,
+  ) {
     user.value = next
     remember.value = persistLong
+    setStoredTokens(tokens, persistLong)
     writeSession(next, persistLong)
   }
 
@@ -108,42 +123,96 @@ export const useAuthStore = defineStore('auth', () => {
     email: string,
     password: string,
     rememberMe: boolean,
+    captchaToken?: string,
   ): Promise<ServiceResult<JamaahProfile>> {
-    const result = await loginRequest(email, password, rememberMe)
+    const result = await loginRequest({ email, password, captchaToken })
 
-    if (result.ok) startSession(result.data, rememberMe)
+    if (!result.ok) return result
 
-    return result
-  }
+    const mapped = mapApiUser(result.data.user)
 
-  async function register(input: {
-    name: string
-    email: string
-    phone?: string
-    password: string
-  }): Promise<ServiceResult<JamaahProfile>> {
-    const result = await registerRequest(input)
+    startSession(
+      mapped,
+      {
+        accessToken: result.data.accessToken,
+        refreshToken: result.data.refreshToken,
+      },
+      rememberMe,
+    )
 
-    if (result.ok) startSession(result.data, true)
-
-    return result
-  }
-
-  async function refreshProfile(): Promise<void> {
-    if (!getStoredAccessToken()) return
-
-    const result = await fetchMeProfile()
-    if (result.ok) {
-      startSession(result.data, remember.value)
-    }
-  }
-
-  if (getStoredAccessToken()) {
-    void refreshProfile()
+    return { ok: true, data: mapped }
   }
 
   /**
-   * Keluar: refresh token diambil dulu sebelum dihapus supaya backend bisa
+   * Registrasi tidak langsung membuat sesi: backend mengirim tautan verifikasi
+   * email lebih dulu. Pemanggil mengarahkan pengguna ke halaman verifikasi.
+   */
+  async function register(input: {
+    name: string
+    phone: string
+    email: string
+    password: string
+    captchaToken?: string
+  }): Promise<ServiceResult<ApiRegisterResponse>> {
+    return registerRequest(input)
+  }
+
+  async function verifyEmail(token: string): Promise<ServiceResult<string>> {
+    return verifyEmailRequest(token)
+  }
+
+  async function resendVerification(
+    email: string,
+    captchaToken?: string,
+  ): Promise<ServiceResult<string>> {
+    return resendVerificationRequest(email, captchaToken)
+  }
+
+  /** Muat ulang profil dari server (dipanggil setelah halaman dimuat). */
+  async function hydrate(): Promise<void> {
+    if (!user.value) return
+
+    // Sesi lama tanpa token (mis. dari versi dummy) tidak bisa dipakai lagi.
+    if (!getStoredAccessToken()) {
+      user.value = null
+      clearSession()
+      clearStoredTokens()
+      return
+    }
+
+    const result = await fetchProfileRequest()
+
+    if (!result.ok) {
+      // Token refresh juga gagal: paksa keluar agar UI tidak menampilkan sesi palsu.
+      if (!getStoredAccessToken()) {
+        user.value = null
+        clearSession()
+        clearStoredTokens()
+      }
+
+      return
+    }
+
+    const mapped = mapApiUser(result.data)
+    const previous = user.value
+
+    user.value = {
+      ...mapped,
+      phone: previous?.phone ?? mapped.phone,
+      city: previous?.city ?? '',
+      stats: previous?.stats ?? mapped.stats,
+    }
+
+    writeSession(user.value, remember.value)
+  }
+
+  /** Nama alternatif untuk memuat ulang profil dari server. */
+  async function refreshProfile(): Promise<void> {
+    await hydrate()
+  }
+
+  /**
+   * Keluar: refresh token diambil sebelum dihapus supaya backend bisa
    * mencabutnya, lalu tab lain diberi tahu agar ikut keluar.
    */
   function logout(options?: { broadcast?: boolean }) {
@@ -151,27 +220,44 @@ export const useAuthStore = defineStore('auth', () => {
 
     user.value = null
     clearSession()
-    clearAuthTokens()
+    clearStoredTokens()
+
     void logoutRequest(refreshToken)
 
-    if (options?.broadcast !== false) broadcastLogout()
+    if (options?.broadcast !== false) {
+      broadcastLogout()
+    }
   }
 
-  async function updateProfile(patch: Pick<JamaahProfile, 'name' | 'phone' | 'city'>) {
-    if (!user.value) return
+  async function updateProfile(patch: {
+    name?: string
+    phone?: string
+    city?: string
+  }): Promise<ServiceResult<JamaahProfile>> {
+    if (!user.value) {
+      return { ok: false, message: 'Kamu belum masuk.' }
+    }
 
-    const next = { ...user.value, ...patch }
+    const result = await updateProfileRequest(
+      patch.name ? { name: patch.name } : {},
+    )
+
+    if (!result.ok) return result
+
+    const mapped = mapApiUser(result.data)
+
+    const next: JamaahProfile = {
+      ...user.value,
+      name: mapped.name,
+      email: mapped.email || user.value.email,
+      phone: patch.phone ?? user.value.phone,
+      city: patch.city ?? user.value.city,
+    }
+
     user.value = next
     writeSession(next, remember.value)
 
-    if (getStoredAccessToken()) {
-      const result = await updateMeProfile(patch)
-      if (result.ok) {
-        const merged = { ...result.data, city: patch.city || result.data.city }
-        user.value = merged
-        writeSession(merged, remember.value)
-      }
-    }
+    return { ok: true, data: next }
   }
 
   function changePassword(currentPassword: string, newPassword: string) {
@@ -192,6 +278,9 @@ export const useAuthStore = defineStore('auth', () => {
     profile,
     login,
     register,
+    verifyEmail,
+    resendVerification,
+    hydrate,
     refreshProfile,
     logout,
     updateProfile,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -7,8 +7,8 @@ import HeaderNotificationsDropdown from '@/components/layout/HeaderNotifications
 import HeaderProfileDropdown from '@/components/layout/HeaderProfileDropdown.vue'
 import { useDropdownMenu } from '@/composables/useDropdownMenu'
 import { useToast } from '@/composables/useToast'
-import { notifications } from '@/mocks/notifications'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
 import { getInitials } from '@/utils/format'
 
 type MenuName = 'notifications' | 'profile'
@@ -16,15 +16,26 @@ type MenuName = 'notifications' | 'profile'
 const router = useRouter()
 const { show } = useToast()
 const auth = useAuthStore()
+const notifications = useNotificationStore()
 
 const { containerRef, openMenu, toggle, close } = useDropdownMenu<MenuName>()
 
-const unreadCount = computed(() => notifications.filter((item) => item.unread).length)
+const unreadCount = computed(() => notifications.unreadCount)
 const initials = computed(() => getInitials(auth.profile.name))
+
+watch(
+  () => auth.isLoggedIn,
+  (isLoggedIn) => {
+    if (isLoggedIn) void notifications.load()
+    else notifications.reset()
+  },
+  { immediate: true },
+)
 
 function handleLogout() {
   close()
   auth.logout()
+  notifications.reset()
   show('Kamu sudah keluar dari akun.', 'info')
   router.push('/')
 }
@@ -84,8 +95,10 @@ function handleLogout() {
 
       <HeaderNotificationsDropdown
         :open="openMenu === 'notifications'"
-        :items="notifications"
+        :items="notifications.items"
         :unread-count="unreadCount"
+        @select="notifications.markRead"
+        @mark-all="notifications.markAllRead"
       />
 
       <HeaderProfileDropdown

@@ -6,8 +6,11 @@ import QrisPayment from '@/components/donations/QrisPayment.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useToast } from '@/composables/useToast'
-import { createDonationRequest, fetchDonationStatus } from '@/services/donationService'
-import type { EntityId } from '@/types/jamaah'
+import {
+  createDonation,
+  fetchDonationStatus,
+  type DonationCheckout,
+} from '@/services/donationService'
 import { formatRupiah } from '@/utils/format'
 
 const MIN_AMOUNT = 10_000
@@ -19,7 +22,7 @@ type Step = 'form' | 'qris' | 'success'
 
 const props = defineProps<{
   open: boolean
-  donationId: EntityId
+  donationId: string
   programTitle: string
   organizerName: string
 }>()
@@ -30,12 +33,9 @@ const { show } = useToast()
 const step = ref<Step>('form')
 const selectedAmount = ref(DEFAULT_AMOUNT)
 const customAmount = ref<number | string>('')
-const isAnonymous = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
-const activeDonationId = ref('')
-const qrString = ref('')
-const gatewayRef = ref('')
+const checkout = ref<DonationCheckout | null>(null)
 
 let pollTimer: number | undefined
 
@@ -44,6 +44,32 @@ function stopPolling() {
     window.clearInterval(pollTimer)
     pollTimer = undefined
   }
+}
+
+function showPaymentSuccess() {
+  stopPolling()
+  step.value = 'success'
+  show('Pembayaran donasi berhasil dikonfirmasi.', 'success')
+}
+
+function startPolling(donationId: string) {
+  stopPolling()
+
+  pollTimer = window.setInterval(async () => {
+    const result = await fetchDonationStatus(donationId)
+
+    if (!result.ok) return
+
+    if (result.data.status === 'paid') {
+      showPaymentSuccess()
+    } else if (
+      result.data.status === 'failed' ||
+      result.data.status === 'expired'
+    ) {
+      stopPolling()
+      show('Pembayaran gagal atau QRIS telah kedaluwarsa.', 'warning')
+    }
+  }, POLL_INTERVAL_MS)
 }
 
 watch(
@@ -58,88 +84,97 @@ watch(
     step.value = 'form'
     selectedAmount.value = DEFAULT_AMOUNT
     customAmount.value = ''
-    isAnonymous.value = false
     isSubmitting.value = false
     errorMessage.value = ''
-    activeDonationId.value = ''
-    qrString.value = ''
-    gatewayRef.value = ''
+    checkout.value = null
   },
 )
 
-onBeforeUnmount(() => {
-  stopPolling()
-})
+onBeforeUnmount(stopPolling)
 
 const hasCustomAmount = computed(
-  () => customAmount.value !== '' && Number.isFinite(Number(customAmount.value)),
+  () =>
+    customAmount.value !== '' &&
+    Number.isFinite(Number(customAmount.value)),
 )
 
 const finalAmount = computed(() =>
   hasCustomAmount.value ? Number(customAmount.value) : selectedAmount.value,
 )
 
-const canSubmit = computed(() => finalAmount.value >= MIN_AMOUNT)
+const paidAmount = computed(
+  () => checkout.value?.amount ?? finalAmount.value,
+)
 
-const merchantId = computed(() => gatewayRef.value || `REF-${props.donationId}`)
+const canSubmit = computed(
+  () => finalAmount.value >= MIN_AMOUNT && !isSubmitting.value,
+)
+
+const merchantId = computed(
+  () => checkout.value?.gatewayRef || `REF-${props.donationId}`,
+)
 
 function chooseAmount(amount: number) {
   selectedAmount.value = amount
   customAmount.value = ''
 }
 
-function startPolling(donationId: string) {
+function backToForm() {
   stopPolling()
-  pollTimer = window.setInterval(async () => {
-    const res = await fetchDonationStatus(donationId)
-    if (res.ok && res.data.status === 'paid') {
-      stopPolling()
-      step.value = 'success'
-      show('Pembayaran donasi berhasil dikonfirmasi.', 'success')
-    }
-  }, POLL_INTERVAL_MS)
+  checkout.value = null
+  errorMessage.value = ''
+  step.value = 'form'
 }
 
 async function goToPayment() {
-  if (!canSubmit.value || isSubmitting.value) return
+  if (!canSubmit.value) return
 
   isSubmitting.value = true
   errorMessage.value = ''
 
-  const res = await createDonationRequest({
+  const result = await createDonation({
     campaignId: props.donationId,
     amount: finalAmount.value,
   })
 
   isSubmitting.value = false
 
-  if (!res.ok) {
-    errorMessage.value = res.message
-    show(res.message, 'warning')
+  if (!result.ok) {
+    errorMessage.value = result.message
+    show(result.message, 'warning')
     return
   }
 
-  activeDonationId.value = res.data.donation_id
-  qrString.value = res.data.qr_string ?? ''
-  gatewayRef.value = res.data.gateway_ref
+  checkout.value = result.data
   step.value = 'qris'
-  startPolling(res.data.donation_id)
+  startPolling(result.data.donationId)
 }
 
 async function confirmPayment() {
-  if (activeDonationId.value) {
-    const res = await fetchDonationStatus(activeDonationId.value)
-    if (res.ok && res.data.status === 'paid') {
-      stopPolling()
-      step.value = 'success'
-      show('Pembayaran donasi berhasil dikonfirmasi.', 'success')
-      return
-    }
+  if (!checkout.value) return
+
+  const result = await fetchDonationStatus(checkout.value.donationId)
+
+  if (!result.ok) {
+    show(result.message, 'warning')
+    return
   }
 
-  stopPolling()
-  step.value = 'success'
-  show('Donasi dicatat dan menunggu verifikasi pembayaran.', 'success')
+  if (result.data.status === 'paid') {
+    showPaymentSuccess()
+    return
+  }
+
+  if (
+    result.data.status === 'failed' ||
+    result.data.status === 'expired'
+  ) {
+    stopPolling()
+    show('Pembayaran gagal atau QRIS telah kedaluwarsa.', 'warning')
+    return
+  }
+
+  show('Pembayaran belum dikonfirmasi. Silakan tunggu beberapa saat.', 'warning')
 }
 </script>
 
@@ -197,26 +232,16 @@ async function confirmPayment() {
             placeholder="Contoh: 150000"
             class="input"
           />
-          <p v-if="!canSubmit" class="mt-1.5 text-xs text-danger">
+          <p v-if="!canSubmit && !isSubmitting" class="mt-1.5 text-xs text-danger">
             Donasi minimal {{ formatRupiah(MIN_AMOUNT) }}.
           </p>
         </div>
 
-        <label
-          class="mt-3.5 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/50 px-3.5 py-2.5 transition hover:border-primary-muted"
-        >
-          <div>
-            <span class="block text-sm font-semibold text-text">Donasi sebagai anonim</span>
-            <span class="block text-xs text-text-muted">
-              Nama kamu akan disembunyikan dari daftar donatur
-            </span>
-          </div>
-          <input v-model="isAnonymous" type="checkbox" class="h-4 w-4 accent-primary" />
-        </label>
-
         <div class="mt-3.5 flex items-center justify-between border-t border-border pt-3.5">
           <span class="text-sm text-text-secondary">Total donasi</span>
-          <span class="text-lg font-extrabold text-primary">{{ formatRupiah(finalAmount) }}</span>
+          <span class="text-lg font-extrabold text-primary">
+            {{ formatRupiah(finalAmount) }}
+          </span>
         </div>
 
         <button
@@ -225,7 +250,7 @@ async function confirmPayment() {
           :disabled="!canSubmit || isSubmitting"
           @click="goToPayment"
         >
-          {{ isSubmitting ? 'Membuat QRIS...' : 'Lanjut ke pembayaran QRIS' }}
+          {{ isSubmitting ? 'Menyiapkan QRIS…' : 'Lanjut ke pembayaran QRIS' }}
         </button>
 
         <p v-if="errorMessage" class="mt-2 text-center text-xs text-danger" role="alert">
@@ -237,33 +262,36 @@ async function confirmPayment() {
       <template v-else>
         <div class="mt-4">
           <QrisPayment
-            :amount="finalAmount"
+            :amount="paidAmount"
             :organizer-name="organizerName"
-            :merchant-id="merchantId"
-            :qr-string="qrString"
+            :qr-string="checkout?.qrString"
+            :reference="checkout?.gatewayRef || merchantId"
           />
         </div>
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
-          <button type="button" class="btn btn-primary btn-lg flex-1" @click="confirmPayment">
+          <button
+            type="button"
+            class="btn btn-primary btn-lg flex-1"
+            @click="confirmPayment"
+          >
             Saya sudah membayar
           </button>
-          <button type="button" class="btn btn-ghost btn-lg flex-1" @click="step = 'form'">
+          <button
+            type="button"
+            class="btn btn-ghost btn-lg flex-1"
+            @click="backToForm"
+          >
             Ubah nominal
           </button>
         </div>
       </template>
 
       <p class="mt-3 text-center text-[11px] text-text-muted">
-        QRIS Dinamis · Status pembayaran diperiksa otomatis tiap 4 detik
+        Status pembayaran diperiksa otomatis tiap 4 detik.
       </p>
     </div>
 
-    <DonationSuccess
-      v-else
-      :amount="finalAmount"
-      :is-anonymous="isAnonymous"
-      @done="emit('close')"
-    />
+    <DonationSuccess v-else :amount="paidAmount" @done="emit('close')" />
   </AppModal>
 </template>

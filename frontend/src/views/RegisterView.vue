@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import BaseInput from '@/components/layout/BaseInput.vue'
 import PasswordInput from '@/components/layout/PasswordInput.vue'
+import RecaptchaField from '@/components/layout/RecaptchaField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
@@ -23,19 +24,21 @@ const { show } = useToast()
 
 const form = reactive({
   name: '',
-  email: '',
   phone: '',
+  email: '',
   password: '',
   confirmPassword: '',
   agreeToTerms: false,
 })
 
+const captchaToken = ref('')
+const captchaRef = ref<InstanceType<typeof RecaptchaField> | null>(null)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
 const isNameValid = computed(() => form.name.trim().length >= 3)
-const isEmailValid = computed(() => isValidEmail(form.email))
 const isPhoneValid = computed(() => isValidPhone(form.phone))
+const isEmailValid = computed(() => isValidEmail(form.email))
 const isPasswordValid = computed(() => isValidNewPassword(form.password))
 const passwordsMatch = computed(
   () => form.confirmPassword.length > 0 && form.password === form.confirmPassword,
@@ -43,11 +46,12 @@ const passwordsMatch = computed(
 const canSubmit = computed(
   () =>
     isNameValid.value &&
-    isEmailValid.value &&
     isPhoneValid.value &&
+    isEmailValid.value &&
     isPasswordValid.value &&
     passwordsMatch.value &&
     form.agreeToTerms &&
+    captchaToken.value.length > 0 &&
     !isSubmitting.value,
 )
 
@@ -57,7 +61,7 @@ const carryRedirect = computed(() => (route.query.redirect ? { redirect: redirec
 async function submitRegister() {
   if (!canSubmit.value) {
     show(
-      `Lengkapi data, samakan kata sandi (min. ${MIN_PASSWORD_LENGTH} karakter), dan centang persetujuan ya.`,
+      `Lengkapi data, samakan kata sandi (min. ${MIN_PASSWORD_LENGTH} karakter), dan selesaikan captcha ya.`,
       'warning',
     )
     return
@@ -68,20 +72,27 @@ async function submitRegister() {
 
   const result = await auth.register({
     name: form.name.trim(),
-    email: form.email.trim(),
     phone: form.phone.trim(),
+    email: form.email.trim(),
     password: form.password,
+    captchaToken: captchaToken.value,
   })
 
   isSubmitting.value = false
 
   if (!result.ok) {
     errorMessage.value = result.message
+    captchaRef.value?.reset()
     return
   }
 
-  show('Akun berhasil dibuat. Selamat bergabung.', 'success')
-  router.push(redirectTo.value)
+  show('Akun dibuat. Periksa email untuk verifikasi.', 'success')
+
+  const query: Record<string, string> = { email: result.data.email || form.email.trim() }
+  if (result.data.dev_token) query.token = result.data.dev_token
+  if (route.query.redirect) query.redirect = redirectTo.value
+
+  router.push({ path: '/verifikasi-email', query })
 }
 </script>
 
@@ -102,6 +113,17 @@ async function submitRegister() {
       />
 
       <BaseInput
+        id="register-phone"
+        v-model="form.phone"
+        type="tel"
+        label="Nomor telepon / WhatsApp"
+        icon="phone"
+        autocomplete="tel"
+        placeholder="+62 812-3456-7890"
+        :error="form.phone && !isPhoneValid ? 'Nomor telepon belum valid.' : undefined"
+      />
+
+      <BaseInput
         id="register-email"
         v-model="form.email"
         type="email"
@@ -110,17 +132,6 @@ async function submitRegister() {
         autocomplete="email"
         placeholder="nama@email.com"
         :error="form.email && !isEmailValid ? 'Format email belum valid.' : undefined"
-      />
-
-      <BaseInput
-        id="register-phone"
-        v-model="form.phone"
-        type="tel"
-        label="Nomor HP / WhatsApp"
-        icon="phone"
-        autocomplete="tel"
-        placeholder="08123456789"
-        :error="form.phone && !isPhoneValid ? 'Format nomor HP belum valid.' : undefined"
       />
 
       <PasswordInput
@@ -145,6 +156,8 @@ async function submitRegister() {
         placeholder="Masukkan ulang kata sandi"
         :error="form.confirmPassword && !passwordsMatch ? 'Kata sandi belum sama.' : undefined"
       />
+
+      <RecaptchaField ref="captchaRef" v-model="captchaToken" />
 
       <label
         class="flex cursor-pointer items-start gap-2.5 pt-0.5 text-xs leading-relaxed text-text-secondary"

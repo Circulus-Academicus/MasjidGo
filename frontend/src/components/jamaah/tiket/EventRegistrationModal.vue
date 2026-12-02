@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useAuthStore } from '@/stores/auth'
-import type { EntityId, TicketCategory } from '@/types/jamaah'
+import type { TicketCategory } from '@/types/jamaah'
 import { isValidEmail } from '@/utils/validators'
 
 type Attendee = { name: string; email: string }
@@ -19,13 +19,13 @@ const props = defineProps<{
   /** Sisa kursi (kajian) atau sisa kupon (Jumat Berkah). */
   remaining: number
   /** Terisi setelah tiket berhasil dibuat; menandai langkah sukses. */
-  ticketId?: EntityId
+  ticketId?: string
 }>()
 
 const emit = defineEmits<{
   close: []
   submit: [attendee: Attendee]
-  viewTicket: [ticketId: EntityId]
+  viewTicket: [ticketId: string]
 }>()
 
 const copy = {

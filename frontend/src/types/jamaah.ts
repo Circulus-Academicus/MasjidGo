@@ -5,7 +5,7 @@ export type Mosque = {
   name: string
   address: string
   city: string
-  /** Jarak dalam kilometer. */
+  /** Jarak dalam kilometer; dihitung dari koordinat pengguna bila tersedia. */
   distance: number
   /** Fasilitas utama yang ditonjolkan pada kartu. */
   facility: string
@@ -16,6 +16,8 @@ export type Mosque = {
   verified: boolean
   lat?: number
   lng?: number
+  slug?: string
+  status?: string
   qrisRef?: string
 }
 
@@ -94,9 +96,18 @@ export type Ticket = {
   category: TicketCategory
   location: string
   description: string
-  /** ID kajian / Jumat Berkah asal tiket (bila ada di daftar kegiatan). */
+  /** ID kajian / event asal tiket (bila ada di daftar kegiatan). */
   eventId?: EntityId
+  /** ID kampanye voucher untuk tiket Jumat Berkah. */
+  campaignId?: EntityId
   attendee?: { name: string; email?: string }
+  /** Token QR dinamis dari backend; diperbarui saat detail tiket dibuka. */
+  qrToken?: string
+  qrExpiresInSec?: number
+  qrRefreshInterval?: number
+  checkedInAt?: string
+  /** Sumber tiket: pendaftaran kegiatan atau klaim kupon voucher. */
+  source?: 'event' | 'voucher'
 }
 
 export type TicketSeed = Omit<Ticket, 'date' | 'status'> & { cancelled?: boolean }
@@ -112,6 +123,7 @@ export type Donation = {
   target: number
   donors: number
   daysLeft: number
+  status?: string
 }
 
 export type PrayerTime = {

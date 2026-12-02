@@ -5,12 +5,11 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DesktopNav from '@/components/layout/DesktopNav.vue'
 import HeaderAccountActions from '@/components/layout/HeaderAccountActions.vue'
-import { prayerCity } from '@/mocks/profile'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
-const cityLabel = computed(() => auth.profile.city || prayerCity)
+const cityLabel = computed(() => auth.profile.city || 'Jakarta')
 </script>
 
 <template>

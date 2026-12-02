@@ -1,7 +1,7 @@
 import type { IconName } from '@/components/ui/icons'
 
 export type AppNotification = {
-  id: number
+  id: string
   title: string
   message: string
   time: string

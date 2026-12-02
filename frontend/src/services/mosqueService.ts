@@ -1,64 +1,34 @@
-import { authMosqueImage } from '@/mocks/mosques'
 import { apiClient } from '@/services/apiClient'
+import type { ApiMosque } from '@/services/apiTypes'
+import { mapApiMosque } from '@/services/mappers'
 import { ok, type ServiceResult } from '@/services/shared'
-import type { EntityId, Mosque } from '@/types/jamaah'
+import type { Mosque } from '@/types/jamaah'
 
-export interface BackendMosque {
-  id: string
-  name: string
-  slug: string
-  address: string
+/** Daftar masjid dari `GET /mosques`. */
+export async function fetchMosques(coords?: {
   lat: number
   lng: number
-  status: 'pending' | 'verified' | 'suspended'
-  qris_ref?: string
-  created_at: string
-  distance_meters?: number
-}
+}): Promise<ServiceResult<Mosque[]>> {
+  const params = new URLSearchParams({ limit: '50' })
 
-function extractCity(address: string): string {
-  const parts = address
-    .split(',')
-    .map((p) => p.trim())
-    .filter(Boolean)
-  return parts.length > 1 ? (parts[parts.length - 1] ?? 'Indonesia') : 'Indonesia'
-}
-
-export function mapBackendMosque(m: BackendMosque): Mosque {
-  const distanceKm =
-    typeof m.distance_meters === 'number'
-      ? Number((m.distance_meters / 1000).toFixed(1))
-      : 0
-
-  return {
-    id: m.id,
-    name: m.name,
-    address: m.address,
-    city: extractCity(m.address),
-    distance: distanceKm,
-    facility: m.status === 'verified' ? 'Masjid Terverifikasi' : 'Masjid',
-    facilities: ['Tempat Wudhu', 'Area Shalat', 'Kajian Rutin'],
-    image: authMosqueImage,
-    description: m.address,
-    fullDescription: `${m.name} beralamat di ${m.address}.`,
-    verified: m.status === 'verified',
-    lat: m.lat,
-    lng: m.lng,
-    qrisRef: m.qris_ref,
+  if (coords) {
+    params.set('lat', String(coords.lat))
+    params.set('lng', String(coords.lng))
+    params.set('radius_km', '50')
   }
+
+  const result = await apiClient.get<ApiMosque[] | null>(`/mosques?${params.toString()}`)
+
+  if (!result.ok) return result
+
+  return ok((result.data ?? []).map(mapApiMosque))
 }
 
-export async function fetchMosques(): Promise<ServiceResult<Mosque[]>> {
-  const res = await apiClient.get<BackendMosque[]>('/mosques?status=verified')
-  if (!res.ok) return res
+/** Detail masjid berdasarkan ID dari `GET /mosques/:id`. */
+export async function fetchMosqueById(id: string): Promise<ServiceResult<Mosque>> {
+  const result = await apiClient.get<ApiMosque>(`/mosques/${id}`)
 
-  const list = Array.isArray(res.data) ? res.data : []
-  return ok(list.map(mapBackendMosque))
-}
+  if (!result.ok) return result
 
-export async function fetchMosqueById(id: EntityId): Promise<ServiceResult<Mosque>> {
-  const res = await apiClient.get<BackendMosque>(`/mosques/${id}`)
-  if (!res.ok) return res
-
-  return ok(mapBackendMosque(res.data))
+  return ok(mapApiMosque(result.data))
 }
