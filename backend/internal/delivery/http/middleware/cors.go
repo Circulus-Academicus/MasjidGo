@@ -12,7 +12,13 @@ func NewCORS(allowedOrigins ...string) fiber.Handler {
 	seen := make(map[string]struct{})
 	var origins []string
 
-	replacer := strings.NewReplacer("[", "", "]", "", "|", ",")
+	replacer := strings.NewReplacer(
+		"[", "",
+		"]", "",
+		"|", ",",
+		"https://", ",https://",
+		"http://", ",http://",
+	)
 
 	for _, raw := range allowedOrigins {
 		normalized := replacer.Replace(raw)
