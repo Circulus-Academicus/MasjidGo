@@ -46,6 +46,10 @@ func (u *AdminUsecase) ListVerifications(ctx context.Context, status *domain.Ver
 	return u.mosqueRepo.ListVerifications(ctx, status)
 }
 
+func (u *AdminUsecase) GetVerificationByID(ctx context.Context, verifID uuid.UUID) (*domain.MosqueVerification, error) {
+	return u.mosqueRepo.GetVerificationByID(ctx, verifID)
+}
+
 func (u *AdminUsecase) ApproveVerification(ctx context.Context, verifID, reviewerID uuid.UUID) error {
 	verif, err := u.mosqueRepo.GetVerificationByID(ctx, verifID)
 	if err != nil {

@@ -40,6 +40,11 @@ type Config struct {
 	PaymentProvider    string
 	XenditSecretKey    string
 	XenditWebhookToken string
+	S3Endpoint         string
+	S3Region           string
+	S3Bucket           string
+	S3AccessKeyID      string
+	S3SecretAccessKey  string
 }
 
 func LoadConfig() (*Config, error) {
@@ -101,6 +106,12 @@ func LoadConfig() (*Config, error) {
 	xenditSecretKey := getEnv("XENDIT_SECRET_KEY", "")
 	xenditWebhookToken := getEnv("XENDIT_WEBHOOK_TOKEN", "")
 
+	s3Endpoint := getEnv("S3_ENDPOINT", "")
+	s3Region := getEnv("S3_REGION", "")
+	s3Bucket := getEnv("S3_BUCKET", "")
+	s3AccessKeyID := getEnv("S3_ACCESS_KEY_ID", "")
+	s3SecretAccessKey := getEnv("S3_SECRET_ACCESS_KEY", "")
+
 	return &Config{
 		AppPort:            appPort,
 		AppEnv:             appEnv,
@@ -128,6 +139,11 @@ func LoadConfig() (*Config, error) {
 		PaymentProvider:    paymentProvider,
 		XenditSecretKey:    xenditSecretKey,
 		XenditWebhookToken: xenditWebhookToken,
+		S3Endpoint:         s3Endpoint,
+		S3Region:           s3Region,
+		S3Bucket:           s3Bucket,
+		S3AccessKeyID:      s3AccessKeyID,
+		S3SecretAccessKey:  s3SecretAccessKey,
 	}, nil
 }
 
