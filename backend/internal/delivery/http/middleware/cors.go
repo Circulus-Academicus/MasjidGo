@@ -12,10 +12,14 @@ func NewCORS(allowedOrigins ...string) fiber.Handler {
 	seen := make(map[string]struct{})
 	var origins []string
 
+	replacer := strings.NewReplacer("[", "", "]", "", "|", ",")
+
 	for _, raw := range allowedOrigins {
-		normalized := strings.ReplaceAll(raw, "|", ",")
+		normalized := replacer.Replace(raw)
 		for _, part := range strings.Split(normalized, ",") {
 			origin := strings.TrimSpace(part)
+			origin = strings.Trim(origin, `"'`)
+			origin = strings.TrimRight(origin, "/")
 			if origin == "" {
 				continue
 			}
