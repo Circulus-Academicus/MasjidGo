@@ -216,13 +216,14 @@ export const useAuthStore = defineStore('auth', () => {
    * mencabutnya, lalu tab lain diberi tahu agar ikut keluar.
    */
   function logout(options?: { broadcast?: boolean }) {
+    const accessToken = getStoredAccessToken()
     const refreshToken = getStoredRefreshToken()
 
     user.value = null
     clearSession()
     clearStoredTokens()
 
-    void logoutRequest(refreshToken)
+    void logoutRequest(refreshToken, accessToken)
 
     if (options?.broadcast !== false) {
       broadcastLogout()

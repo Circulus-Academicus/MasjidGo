@@ -2,7 +2,9 @@ package redis
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -213,5 +215,27 @@ func (r *RedisClient) DelPasswordResetToken(ctx context.Context, token string) e
 func (r *RedisClient) SetPasswordResetLimit(ctx context.Context, email string, ttl time.Duration) (bool, error) {
 	key := fmt.Sprintf("password_reset_limit:%s", email)
 	return r.client.SetNX(ctx, key, "1", ttl).Result()
+}
+
+func tokenBlacklistKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return fmt.Sprintf("blacklist:token:%s", hex.EncodeToString(sum[:]))
+}
+
+// BlacklistToken stores a revoked JWT token hash in Redis until its expiration.
+func (r *RedisClient) BlacklistToken(ctx context.Context, token string, ttl time.Duration) error {
+	if r == nil || r.client == nil || token == "" || ttl <= 0 {
+		return nil
+	}
+	return r.client.Set(ctx, tokenBlacklistKey(token), "1", ttl).Err()
+}
+
+// IsTokenBlacklisted checks whether a JWT token has been revoked.
+func (r *RedisClient) IsTokenBlacklisted(ctx context.Context, token string) (bool, error) {
+	if r == nil || r.client == nil || token == "" {
+		return false, nil
+	}
+	n, err := r.client.Exists(ctx, tokenBlacklistKey(token)).Result()
+	return n > 0, err
 }
 

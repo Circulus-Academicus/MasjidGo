@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { getIdlePhase, getSecondsLeft, readIdleConfig } from '@/utils/idle'
 
 describe('readIdleConfig', () => {
-  it('memakai default 15 menit dan peringatan 60 detik bila env kosong', () => {
-    expect(readIdleConfig({})).toEqual({ timeoutMs: 900_000, warningMs: 60_000 })
+  it('memakai default 30 detik dan peringatan 10 detik bila env kosong', () => {
+    expect(readIdleConfig({})).toEqual({ timeoutMs: 30_000, warningMs: 10_000 })
     expect(
       readIdleConfig({ VITE_IDLE_TIMEOUT_SECONDS: '', VITE_IDLE_WARNING_SECONDS: '' }),
     ).toEqual({
-      timeoutMs: 900_000,
-      warningMs: 60_000,
+      timeoutMs: 30_000,
+      warningMs: 10_000,
     })
   })
 
@@ -22,7 +22,7 @@ describe('readIdleConfig', () => {
   it('nilai tidak valid atau negatif kembali ke default', () => {
     expect(
       readIdleConfig({ VITE_IDLE_TIMEOUT_SECONDS: 'abc', VITE_IDLE_WARNING_SECONDS: '-5' }),
-    ).toEqual({ timeoutMs: 900_000, warningMs: 60_000 })
+    ).toEqual({ timeoutMs: 30_000, warningMs: 10_000 })
   })
 
   it('durasi peringatan tidak boleh melebihi batas idle', () => {

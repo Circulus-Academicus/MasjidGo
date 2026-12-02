@@ -126,7 +126,7 @@ func LoadConfig() (*Config, error) {
 		RedisDB:            redisDB,
 		RedisTLS:           redisTLS,
 		JWTSecret:          jwtSecret,
-		JWTAccessTTL:       15 * time.Minute,
+		JWTAccessTTL:       30 * time.Second,
 		JWTRefreshTTL:      30 * 24 * time.Hour,
 		UploadDir:          uploadDir,
 		BaseURL:            baseURL,

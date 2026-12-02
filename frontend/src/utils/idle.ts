@@ -7,8 +7,8 @@ export type IdleConfig = {
 
 export type IdlePhase = 'active' | 'warning' | 'expired'
 
-const DEFAULT_TIMEOUT_SECONDS = 900 // 15 menit
-const DEFAULT_WARNING_SECONDS = 60
+const DEFAULT_TIMEOUT_SECONDS = 30
+const DEFAULT_WARNING_SECONDS = 10
 
 function toPositiveSeconds(raw: unknown, fallback: number): number {
   const parsed = Number(raw)
