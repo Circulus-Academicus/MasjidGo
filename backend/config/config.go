@@ -29,6 +29,8 @@ type Config struct {
 	BaseURL          string
 	SystemUserID     string
 	FrontendURL      string
+	TakmirURL        string
+	CORSOrigins      string
 	CaptchaEnabled   bool
 	CaptchaProvider  string
 	CaptchaSecretKey string
@@ -91,6 +93,8 @@ func LoadConfig() (*Config, error) {
 	systemUserID := getEnv("SYSTEM_USER_ID", DefaultSystemUserID)
 
 	frontendURL := getEnv("FRONTEND_URL", "http://localhost:3000")
+	takmirURL := os.Getenv("TAKMIR_URL")
+	corsOrigins := os.Getenv("CORS_ORIGINS")
 	captchaEnabledStr := getEnv("CAPTCHA_ENABLED", "false")
 	captchaEnabled := captchaEnabledStr == "true" || captchaEnabledStr == "1"
 	captchaProvider := getEnv("CAPTCHA_PROVIDER", "turnstile")
@@ -128,6 +132,8 @@ func LoadConfig() (*Config, error) {
 		BaseURL:            baseURL,
 		SystemUserID:       systemUserID,
 		FrontendURL:        frontendURL,
+		TakmirURL:          takmirURL,
+		CORSOrigins:        corsOrigins,
 		CaptchaEnabled:     captchaEnabled,
 		CaptchaProvider:    captchaProvider,
 		CaptchaSecretKey:   captchaSecretKey,
