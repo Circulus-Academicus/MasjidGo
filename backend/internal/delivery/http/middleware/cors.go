@@ -13,7 +13,8 @@ func NewCORS(allowedOrigins ...string) fiber.Handler {
 	var origins []string
 
 	for _, raw := range allowedOrigins {
-		for _, part := range strings.Split(raw, ",") {
+		normalized := strings.ReplaceAll(raw, "|", ",")
+		for _, part := range strings.Split(normalized, ",") {
 			origin := strings.TrimSpace(part)
 			if origin == "" {
 				continue
