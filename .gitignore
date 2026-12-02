@@ -21,3 +21,4 @@ tmp/
 # Backups
 backups/
 
+backend/api
