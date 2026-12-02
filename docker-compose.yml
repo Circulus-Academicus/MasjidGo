@@ -66,9 +66,9 @@ services:
       REDIS_DB: ${REDIS_DB:-0}
       UPLOAD_DIR: "/var/www/uploads"
       JWT_SECRET: ${JWT_SECRET:-masjidgo-secret-super-key-2026}
-      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-false}
-      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-turnstile}
-      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-true}
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-recaptcha}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-6Lc6fzwuAAAAAO7k9VT4gM1uGY7uMER8lfkq94pB}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -98,7 +98,8 @@ services:
       args:
 
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
-        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-}
+        VITE_CAPTCHA_ENABLED: ${VITE_CAPTCHA_ENABLED:-true}
+        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-6Lc6fzwuAAAAAE90g34suPNlvWKr4FxXcG7RHqej}
         VITE_TAKMIR_URL: ${VITE_TAKMIR_URL:-}
     container_name: cek_app_frontend
     restart: unless-stopped

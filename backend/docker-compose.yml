@@ -62,9 +62,9 @@ services:
       REDIS_DB: ${REDIS_DB:-0}
       UPLOAD_DIR: "/var/www/uploads"
       JWT_SECRET: ${JWT_SECRET:-masjidgo-secret-super-key-2026}
-      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-false}
-      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-turnstile}
-      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      CAPTCHA_ENABLED: ${CAPTCHA_ENABLED:-true}
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-recaptcha}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-6Lc6fzwuAAAAAO7k9VT4gM1uGY7uMER8lfkq94pB}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

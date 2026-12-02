@@ -97,7 +97,7 @@ const props = withDefaults(
   {
     siteKey:
       import.meta.env.VITE_RECAPTCHA_SITE_KEY ||
-      '6Le-EDsuAAAAAIRITY5UhU7KZM0sPoVYbiu6CKZx',
+      '6Lc6fzwuAAAAAE90g34suPNlvWKr4FxXcG7RHqej',
     theme: 'light',
   },
 )

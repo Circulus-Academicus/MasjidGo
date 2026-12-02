@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import DonationSuccess from '@/components/donations/DonationSuccess.vue'
 import QrisPayment from '@/components/donations/QrisPayment.vue'
+import RecaptchaField from '@/components/layout/RecaptchaField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useToast } from '@/composables/useToast'
@@ -11,6 +12,8 @@ import {
   fetchDonationStatus,
   type DonationCheckout,
 } from '@/services/donationService'
+import { useAuthStore } from '@/stores/auth'
+import type { EntityId } from '@/types/jamaah'
 import { formatRupiah } from '@/utils/format'
 
 const MIN_AMOUNT = 10_000
@@ -22,17 +25,23 @@ type Step = 'form' | 'qris' | 'success'
 
 const props = defineProps<{
   open: boolean
-  donationId: string
+  donationId: EntityId
   programTitle: string
   organizerName: string
 }>()
 
 const emit = defineEmits<{ close: [] }>()
 const { show } = useToast()
+const auth = useAuthStore()
+
+const isCaptchaEnabled = import.meta.env.VITE_CAPTCHA_ENABLED !== 'false'
+const requiresCaptcha = computed(() => isCaptchaEnabled && !auth.isLoggedIn)
 
 const step = ref<Step>('form')
 const selectedAmount = ref(DEFAULT_AMOUNT)
 const customAmount = ref<number | string>('')
+const captchaToken = ref('')
+const captchaRef = ref<InstanceType<typeof RecaptchaField> | null>(null)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const checkout = ref<DonationCheckout | null>(null)
@@ -84,6 +93,8 @@ watch(
     step.value = 'form'
     selectedAmount.value = DEFAULT_AMOUNT
     customAmount.value = ''
+    captchaToken.value = ''
+    captchaRef.value?.reset()
     isSubmitting.value = false
     errorMessage.value = ''
     checkout.value = null
@@ -106,8 +117,13 @@ const paidAmount = computed(
   () => checkout.value?.amount ?? finalAmount.value,
 )
 
+const isAmountValid = computed(() => finalAmount.value >= MIN_AMOUNT)
+
 const canSubmit = computed(
-  () => finalAmount.value >= MIN_AMOUNT && !isSubmitting.value,
+  () =>
+    isAmountValid.value &&
+    !isSubmitting.value &&
+    (!requiresCaptcha.value || captchaToken.value.length > 0),
 )
 
 const merchantId = computed(
@@ -127,14 +143,20 @@ function backToForm() {
 }
 
 async function goToPayment() {
-  if (!canSubmit.value) return
+  if (!isAmountValid.value || isSubmitting.value) return
+
+  if (requiresCaptcha.value && !captchaToken.value) {
+    show('Selesaikan captcha dulu ya.', 'warning')
+    return
+  }
 
   isSubmitting.value = true
   errorMessage.value = ''
 
   const result = await createDonation({
-    campaignId: props.donationId,
+    campaignId: String(props.donationId),
     amount: finalAmount.value,
+    captchaToken: requiresCaptcha.value ? captchaToken.value : undefined,
   })
 
   isSubmitting.value = false
@@ -142,6 +164,9 @@ async function goToPayment() {
   if (!result.ok) {
     errorMessage.value = result.message
     show(result.message, 'warning')
+    if (requiresCaptcha.value) {
+      captchaRef.value?.reset()
+    }
     return
   }
 
@@ -232,7 +257,7 @@ async function confirmPayment() {
             placeholder="Contoh: 150000"
             class="input"
           />
-          <p v-if="!canSubmit && !isSubmitting" class="mt-1.5 text-xs text-danger">
+          <p v-if="!isAmountValid && !isSubmitting" class="mt-1.5 text-xs text-danger">
             Donasi minimal {{ formatRupiah(MIN_AMOUNT) }}.
           </p>
         </div>
@@ -243,6 +268,13 @@ async function confirmPayment() {
             {{ formatRupiah(finalAmount) }}
           </span>
         </div>
+
+        <RecaptchaField
+          v-if="requiresCaptcha"
+          ref="captchaRef"
+          v-model="captchaToken"
+          class="mt-3.5"
+        />
 
         <button
           type="button"
