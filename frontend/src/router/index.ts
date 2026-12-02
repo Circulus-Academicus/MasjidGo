@@ -133,18 +133,21 @@ const router = createRouter({
     },
     {
       path: '/verifikasi-email',
+      alias: ['/verify-email', '/auth/verify-email'],
       name: 'verifikasi-email',
       component: () => import('../views/VerifyEmailView.vue'),
       meta: { title: 'Verifikasi Email' },
     },
     {
       path: '/lupa-password',
+      alias: ['/forgot-password', '/auth/forgot-password'],
       name: 'lupa-password',
       component: () => import('../views/ForgotPasswordView.vue'),
       meta: { title: 'Lupa Kata Sandi', guestOnly: true },
     },
     {
       path: '/reset-password',
+      alias: ['/auth/reset-password'],
       name: 'reset-password',
       component: () => import('../views/ResetPasswordView.vue'),
       meta: { title: 'Atur Ulang Kata Sandi' },
