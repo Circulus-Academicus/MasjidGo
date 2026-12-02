@@ -17,9 +17,11 @@ type Config struct {
 	AppPort          string
 	AppEnv           string
 	DBDSN            string
+	RedisURL         string
 	RedisAddr        string
 	RedisPassword    string
 	RedisDB          int
+	RedisTLS         bool
 	JWTSecret        string
 	JWTAccessTTL     time.Duration
 	JWTRefreshTTL    time.Duration
@@ -65,6 +67,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	// Redis
+	redisURL := os.Getenv("REDIS_URL")
 	redisAddr := os.Getenv("REDIS_ADDR")
 	if redisAddr == "" {
 		redisHost := getEnv("REDIS_HOST", "localhost")
@@ -73,6 +76,8 @@ func LoadConfig() (*Config, error) {
 	}
 	redisPassword := getEnv("REDIS_PASSWORD", "")
 	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
+	redisTLSStr := getEnv("REDIS_TLS", "false")
+	redisTLS := redisTLSStr == "true" || redisTLSStr == "1"
 
 	jwtSecret := getEnv("JWT_SECRET", "masjidgo-secret-super-key-2026")
 	uploadDir := getEnv("UPLOAD_DIR", "./uploads")
@@ -100,9 +105,11 @@ func LoadConfig() (*Config, error) {
 		AppPort:            appPort,
 		AppEnv:             appEnv,
 		DBDSN:              dbDSN,
+		RedisURL:           redisURL,
 		RedisAddr:          redisAddr,
 		RedisPassword:      redisPassword,
 		RedisDB:            redisDB,
+		RedisTLS:           redisTLS,
 		JWTSecret:          jwtSecret,
 		JWTAccessTTL:       15 * time.Minute,
 		JWTRefreshTTL:      30 * 24 * time.Hour,
