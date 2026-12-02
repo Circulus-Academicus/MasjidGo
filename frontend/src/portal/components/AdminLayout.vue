@@ -13,6 +13,7 @@ import {
   LogOut,
   Mail,
   ShieldCheck,
+  Home,
 } from '@lucide/vue'
 import AppLogo from './AppLogo.vue'
 import SearchBox from './SearchBox.vue'
@@ -35,6 +36,10 @@ const states = [
   ['error', 'Error'],
 ] as const
 const isActive = (path: string) => route.path === path || route.path.startsWith(path + '/')
+const toJamaah = () => {
+  profileOpen.value = false
+  router.push('/')
+}
 const logout = () => {
   profileOpen.value = false
   auth.logout()
@@ -148,6 +153,9 @@ onBeforeUnmount(() => {
                     <dd>Verifikasi KYC, Moderasi, Masjid, Webhook</dd>
                   </div>
                 </dl>
+                <button class="profile-link" role="menuitem" @click="toJamaah">
+                  <Home :size="16" /> Kembali ke Halaman Jamaah
+                </button>
                 <button class="profile-logout" role="menuitem" @click="logout">
                   <LogOut :size="16" /> Keluar
                 </button>
