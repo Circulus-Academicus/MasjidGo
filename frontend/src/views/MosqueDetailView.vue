@@ -50,19 +50,27 @@ const isExpanded = ref(false)
 const mosque = computed(() => mosqueStore.getById(String(route.params.id)))
 
 const mosqueKajian = computed(() =>
-  mosque.value ? events.upcomingKajian.filter((kajian) => kajian.mosqueId === mosque.value?.id) : [],
+  mosque.value
+    ? events.upcomingKajian.filter(
+        (kajian) => String(kajian.mosqueId) === String(mosque.value?.id),
+      )
+    : [],
 )
 
 const mosqueJumatBerkah = computed(() =>
   mosque.value
-    ? events.upcomingJumatBerkah.filter((item) => item.mosqueId === mosque.value?.id)
+    ? events.upcomingJumatBerkah.filter(
+        (item) => String(item.mosqueId) === String(mosque.value?.id),
+      )
     : [],
 )
 
 const mosqueDonations = computed(() => {
   if (!mosque.value) return []
 
-  return donationStore.list.filter((donation) => donation.mosqueId === mosque.value?.id)
+  return donationStore.list.filter(
+    (donation) => String(donation.mosqueId) === String(mosque.value?.id),
+  )
 })
 
 async function shareMosque() {

@@ -18,7 +18,7 @@ import { useEventActions } from '@/composables/useEventActions'
 import { useToast } from '@/composables/useToast'
 import { useEventStore } from '@/stores/events'
 import { useTicketStore } from '@/stores/tickets'
-import type { Ticket } from '@/types/jamaah'
+import type { EntityId, Ticket } from '@/types/jamaah'
 import { combineStatus } from '@/utils/loadStatus'
 
 type CtaState = 'open' | 'claimed' | 'empty' | 'ended'
@@ -96,7 +96,7 @@ async function submitClaim() {
   createdTicket.value = result.data
 }
 
-function viewTicket(ticketId: string) {
+function viewTicket(ticketId: EntityId) {
   showClaimModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }
@@ -207,7 +207,7 @@ function handleOpenMaps() {
           :time="item.time"
           :location="`${item.location}, ${item.city}`"
           :remaining="remainingCoupons"
-          :ticket-id="createdTicket?.id"
+          :ticket-id="createdTicket ? String(createdTicket.id) : undefined"
           @close="showClaimModal = false"
           @submit="submitClaim"
           @view-ticket="viewTicket"

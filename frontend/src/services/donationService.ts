@@ -6,9 +6,9 @@ import type {
 } from '@/services/apiTypes'
 import { mapDonationCampaign } from '@/services/mappers'
 import { fail, ok, type ServiceResult } from '@/services/shared'
-import type { Donation } from '@/types/jamaah'
+import type { Donation, EntityId } from '@/types/jamaah'
 
-/** Program donasi publik dari `GET /donation-campaigns`. */
+/** Program donasi publik dari GET /donation-campaigns. */
 export async function fetchDonations(): Promise<ServiceResult<Donation[]>> {
   const result = await apiClient.get<ApiDonationCampaign[] | null>(
     '/donation-campaigns?limit=100',
@@ -19,13 +19,18 @@ export async function fetchDonations(): Promise<ServiceResult<Donation[]>> {
   return ok((result.data ?? []).map(mapDonationCampaign))
 }
 
-/** Donasi milik pengguna dari `GET /me/donations`. */
+/** Donasi milik pengguna dari GET /me/donations. */
 export async function fetchUserDonations(): Promise<ServiceResult<ApiDonation[]>> {
   const result = await apiClient.get<ApiDonation[] | null>('/me/donations')
 
   if (!result.ok) return result
 
   return ok(result.data ?? [])
+}
+
+/** Alias untuk kompatibilitas dengan pemanggil dari versi main. */
+export async function fetchMyDonations(): Promise<ServiceResult<ApiDonation[]>> {
+  return fetchUserDonations()
 }
 
 function makeIdempotencyKey(): string {
@@ -45,15 +50,18 @@ export type DonationCheckout = {
 }
 
 /**
- * Membuat donasi QRIS. Header `Idempotency-Key` wajib menurut backend, dan
- * token captcha dikirim lewat header sekaligus body.
+ * Membuat donasi QRIS.
+ * Header Idempotency-Key wajib menurut backend.
+ * Token CAPTCHA dikirim melalui header dan body.
  */
 export async function createDonation(input: {
   campaignId: string
   amount: number
   captchaToken?: string
 }): Promise<ServiceResult<DonationCheckout>> {
-  if (input.amount < 1000) return fail('Nominal donasi minimal Rp1.000.')
+  if (input.amount < 1000) {
+    return fail('Nominal donasi minimal Rp1.000.')
+  }
 
   const idempotencyKey = makeIdempotencyKey()
 
@@ -81,4 +89,35 @@ export async function createDonation(input: {
     qrString: result.data.qr_string ?? undefined,
     gatewayRef: result.data.gateway_ref,
   })
+}
+
+/** Membuat permintaan donasi untuk alur pembayaran QRIS terbaru. */
+export async function createDonationRequest(input: {
+  campaignId: EntityId
+  amount: number
+}): Promise<ServiceResult<ApiCreateDonationResponse>> {
+  if (input.amount < 1000) {
+    return fail('Nominal donasi minimal Rp1.000.')
+  }
+
+  const idempotencyKey = makeIdempotencyKey()
+
+  return apiClient.post<ApiCreateDonationResponse>(
+    '/donations',
+    {
+      campaign_id: String(input.campaignId),
+      amount: input.amount,
+      channel: 'qris',
+    },
+    { idempotencyKey },
+  )
+}
+
+/** Memeriksa status pembayaran donasi. */
+export async function fetchDonationStatus(
+  donationId: string,
+): Promise<ServiceResult<ApiDonation>> {
+  return apiClient.get<ApiDonation>(
+    `/donations/${encodeURIComponent(donationId)}`,
+  )
 }

@@ -23,3 +23,12 @@ export async function fetchMosques(coords?: {
 
   return ok((result.data ?? []).map(mapApiMosque))
 }
+
+/** Detail masjid berdasarkan ID dari `GET /mosques/:id`. */
+export async function fetchMosqueById(id: string): Promise<ServiceResult<Mosque>> {
+  const result = await apiClient.get<ApiMosque>(`/mosques/${id}`)
+
+  if (!result.ok) return result
+
+  return ok(mapApiMosque(result.data))
+}

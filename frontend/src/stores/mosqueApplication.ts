@@ -102,6 +102,7 @@ export const useMosqueApplicationStore = defineStore('mosqueApplication', () => 
     if (result.ok) {
       application.value = result.data
       persist()
+      await auth.refreshProfile()
     }
 
     return result

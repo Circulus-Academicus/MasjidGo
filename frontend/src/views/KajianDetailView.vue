@@ -18,7 +18,7 @@ import { useEventActions } from '@/composables/useEventActions'
 import { useToast } from '@/composables/useToast'
 import { useEventStore } from '@/stores/events'
 import { useTicketStore } from '@/stores/tickets'
-import type { Ticket } from '@/types/jamaah'
+import type { EntityId, Ticket } from '@/types/jamaah'
 import { combineStatus } from '@/utils/loadStatus'
 
 type CtaState = 'open' | 'registered' | 'full' | 'ended'
@@ -96,7 +96,7 @@ async function submitRegistration() {
   createdTicket.value = result.data
 }
 
-function viewTicket(ticketId: string) {
+function viewTicket(ticketId: EntityId) {
   showRegistrationModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }
@@ -195,7 +195,7 @@ function handleOpenMaps() {
           :time="kajian.time"
           :location="`${kajian.location}, ${kajian.city}`"
           :remaining="remainingSeats"
-          :ticket-id="createdTicket?.id"
+          :ticket-id="createdTicket ? String(createdTicket.id) : undefined"
           @close="showRegistrationModal = false"
           @submit="submitRegistration"
           @view-ticket="viewTicket"

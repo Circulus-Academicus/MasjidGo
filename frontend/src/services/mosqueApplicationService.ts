@@ -61,7 +61,10 @@ async function uploadProof(file: File): Promise<ServiceResult<ApiUploadResponse>
 export async function submitMosqueApplication(
   input: MosqueApplicationInput,
 ): Promise<ServiceResult<MosqueApplication>> {
-  if (input.mosqueName.trim().length < 3) return fail('Nama masjid minimal 3 karakter.')
+  if (input.mosqueName.trim().length < 3) {
+    return fail('Nama masjid minimal 3 karakter.')
+  }
+
   if (!input.proofFile || input.proofFile.size <= 0) {
     return fail('Bukti kepengurusan wajib diunggah.')
   }

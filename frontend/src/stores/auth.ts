@@ -5,6 +5,7 @@ import { guestProfile } from '@/mocks/profile'
 import {
   clearStoredTokens,
   getStoredAccessToken,
+  getStoredRefreshToken,
   setStoredTokens,
 } from '@/services/apiClient'
 import type { ApiRegisterResponse } from '@/services/apiTypes'
@@ -21,6 +22,7 @@ import {
   verifyEmailRequest,
 } from '@/services/authService'
 import { mapApiUser } from '@/services/mappers'
+import { broadcastLogout } from '@/services/sessionSync'
 import type { ServiceResult } from '@/services/shared'
 import type { JamaahProfile } from '@/types/jamaah'
 
@@ -128,9 +130,13 @@ export const useAuthStore = defineStore('auth', () => {
     if (!result.ok) return result
 
     const mapped = mapApiUser(result.data.user)
+
     startSession(
       mapped,
-      { accessToken: result.data.accessToken, refreshToken: result.data.refreshToken },
+      {
+        accessToken: result.data.accessToken,
+        refreshToken: result.data.refreshToken,
+      },
       rememberMe,
     )
 
@@ -196,14 +202,31 @@ export const useAuthStore = defineStore('auth', () => {
       city: previous?.city ?? '',
       stats: previous?.stats ?? mapped.stats,
     }
+
     writeSession(user.value, remember.value)
   }
 
-  function logout() {
+  /** Nama alternatif untuk memuat ulang profil dari server. */
+  async function refreshProfile(): Promise<void> {
+    await hydrate()
+  }
+
+  /**
+   * Keluar: refresh token diambil sebelum dihapus supaya backend bisa
+   * mencabutnya, lalu tab lain diberi tahu agar ikut keluar.
+   */
+  function logout(options?: { broadcast?: boolean }) {
+    const refreshToken = getStoredRefreshToken()
+
     user.value = null
     clearSession()
     clearStoredTokens()
-    void logoutRequest()
+
+    void logoutRequest(refreshToken)
+
+    if (options?.broadcast !== false) {
+      broadcastLogout()
+    }
   }
 
   async function updateProfile(patch: {
@@ -211,13 +234,18 @@ export const useAuthStore = defineStore('auth', () => {
     phone?: string
     city?: string
   }): Promise<ServiceResult<JamaahProfile>> {
-    if (!user.value) return { ok: false, message: 'Kamu belum masuk.' }
+    if (!user.value) {
+      return { ok: false, message: 'Kamu belum masuk.' }
+    }
 
-    const result = await updateProfileRequest((patch.name ? { name: patch.name } : {}))
+    const result = await updateProfileRequest(
+      patch.name ? { name: patch.name } : {},
+    )
 
     if (!result.ok) return result
 
     const mapped = mapApiUser(result.data)
+
     const next: JamaahProfile = {
       ...user.value,
       name: mapped.name,
@@ -253,6 +281,7 @@ export const useAuthStore = defineStore('auth', () => {
     verifyEmail,
     resendVerification,
     hydrate,
+    refreshProfile,
     logout,
     updateProfile,
     changePassword,

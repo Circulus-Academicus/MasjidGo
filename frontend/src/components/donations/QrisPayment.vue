@@ -9,7 +9,12 @@ const props = defineProps<{
   organizerName: string
   qrString?: string
   reference?: string
+  merchantId?: string
 }>()
+
+const displayReference = computed(
+  () => props.reference || props.merchantId || '',
+)
 
 const qrImage = computed(() => {
   if (!props.qrString) return ''
@@ -38,12 +43,21 @@ const qrImage = computed(() => {
       <AppIcon v-else name="qr" :size="96" />
     </div>
 
-    <p class="mt-3 text-xs font-bold text-primary-dark">{{ organizerName }}</p>
-    <p v-if="reference" class="mt-0.5 font-mono text-[11px] text-text-muted">
-      Ref: {{ reference }}
+    <p class="mt-3 text-xs font-bold text-primary-dark">
+      {{ organizerName }}
     </p>
 
-    <p class="mt-3 text-xl font-extrabold text-primary">{{ formatRupiah(amount) }}</p>
+    <p
+      v-if="displayReference"
+      class="mt-0.5 font-mono text-[11px] text-text-muted"
+    >
+      Ref: {{ displayReference }}
+    </p>
+
+    <p class="mt-3 text-xl font-extrabold text-primary">
+      {{ formatRupiah(amount) }}
+    </p>
+
     <p class="mt-1 text-[11px] leading-relaxed text-text-secondary">
       Scan dengan aplikasi m-banking atau e-wallet yang mendukung QRIS.
     </p>

@@ -33,7 +33,7 @@ export async function fetchEventSeeds(): Promise<ServiceResult<EventSeeds>> {
   if (!eventsResult.ok) return eventsResult
 
   const events = eventsResult.data ?? []
-  const mosquesResult = await apiClient.get<ApiMosque[] | null>('/mosques?limit=50')
+  const mosquesResult = await apiClient.get<ApiMosque[]>('/mosques?limit=50')
   const mosques = mosquesResult.ok ? (mosquesResult.data ?? []) : []
 
   const campaignsById = new Map<string, ApiVoucherCampaign>()
@@ -79,6 +79,7 @@ export async function fetchEventSeeds(): Promise<ServiceResult<EventSeeds>> {
   }
 
   const voucherEventIds = new Set<string>()
+
   for (const campaign of campaignsById.values()) {
     if (campaign.event_id) voucherEventIds.add(campaign.event_id)
     if (campaign.event?.id) voucherEventIds.add(campaign.event.id)

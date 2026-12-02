@@ -96,8 +96,9 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
+
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
-        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-6Le-EDsuAAAAAIRITY5UhU7KZM0sPoVYbiu6CKZx}
+        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-}
         VITE_TAKMIR_URL: ${VITE_TAKMIR_URL:-}
     container_name: cek_app_frontend
     restart: unless-stopped

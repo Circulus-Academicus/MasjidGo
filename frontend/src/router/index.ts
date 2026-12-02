@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { portalRoutes, installPortalGuards } from '@/portal/routes'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { decideAccess } from '@/utils/access'
@@ -148,6 +149,7 @@ const router = createRouter({
       component: () => import('../views/ResetPasswordView.vue'),
       meta: { title: 'Atur Ulang Kata Sandi' },
     },
+    ...portalRoutes,
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
@@ -156,6 +158,8 @@ const router = createRouter({
     },
   ],
 })
+
+installPortalGuards(router)
 
 // Tamu hanya boleh membuka fitur umum (beranda, jelajahi masjid, kiblat, dzikir).
 // Donasi, tiket kajian, Jumat Berkah, dan profil bertanda `requiresAuth`.

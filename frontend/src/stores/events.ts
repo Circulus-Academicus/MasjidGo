@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { useLoadState } from '@/composables/useLoadState'
 import { fetchEventSeeds } from '@/services/eventService'
 import type {
+  EntityId,
   JumatBerkah,
   JumatBerkahSeed,
   Kajian,
@@ -33,7 +34,7 @@ export const useEventStore = defineStore('events', () => {
   const load = () => run(fetchEventSeeds, apply)
   const ensureLoaded = () => ensure(fetchEventSeeds, apply)
 
-  function joinedCount(category: TicketCategory, id: string): number {
+  function joinedCount(category: TicketCategory, id: EntityId): number {
     return joinedKeys.value.filter((key) => key === `${category}:${id}`).length
   }
 
@@ -65,15 +66,15 @@ export const useEventStore = defineStore('events', () => {
       .sort((a, b) => a.dateISO.localeCompare(b.dateISO)),
   )
 
-  function getKajianById(id: string) {
-    return kajianList.value.find((kajian) => kajian.id === id)
+  function getKajianById(id: EntityId) {
+    return kajianList.value.find((kajian) => String(kajian.id) === String(id))
   }
 
-  function getJumatBerkahById(id: string) {
-    return jumatBerkahList.value.find((item) => item.id === id)
+  function getJumatBerkahById(id: EntityId) {
+    return jumatBerkahList.value.find((item) => String(item.id) === String(id))
   }
 
-  function markJoined(category: TicketCategory, id: string) {
+  function markJoined(category: TicketCategory, id: EntityId) {
     joinedKeys.value.push(`${category}:${id}`)
   }
 

@@ -8,16 +8,25 @@ import (
 	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
 	"github.com/kelompok-k04/masjidgo-backend/internal/usecase"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
+	"github.com/kelompok-k04/masjidgo-backend/pkg/storage"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/validator"
 )
 
 type AdminHandler struct {
 	adminUc *usecase.AdminUsecase
+	store   storage.Storage
 }
 
-func NewAdminHandler(adminUc *usecase.AdminUsecase) *AdminHandler {
+func NewAdminHandler(adminUc *usecase.AdminUsecase, store ...storage.Storage) *AdminHandler {
+	var st storage.Storage
+	if len(store) > 0 && store[0] != nil {
+		st = store[0]
+	} else {
+		st = storage.NewLocalStorage("./uploads")
+	}
 	return &AdminHandler{
 		adminUc: adminUc,
+		store:   st,
 	}
 }
 
@@ -34,6 +43,20 @@ func (h *AdminHandler) ListVerifications(c *fiber.Ctx) error {
 	}
 
 	return response.OK(c, verifs)
+}
+
+func (h *AdminHandler) DownloadVerificationDocument(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID verifikasi tidak valid")
+	}
+
+	verif, err := h.adminUc.GetVerificationByID(c.Context(), id)
+	if err != nil {
+		return err
+	}
+
+	return servePrivateDocument(c, h.store, verif.SkDocumentURL)
 }
 
 func (h *AdminHandler) ApproveVerification(c *fiber.Ctx) error {

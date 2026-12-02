@@ -17,9 +17,11 @@ type Config struct {
 	AppPort          string
 	AppEnv           string
 	DBDSN            string
+	RedisURL         string
 	RedisAddr        string
 	RedisPassword    string
 	RedisDB          int
+	RedisTLS         bool
 	JWTSecret        string
 	JWTAccessTTL     time.Duration
 	JWTRefreshTTL    time.Duration
@@ -38,6 +40,11 @@ type Config struct {
 	PaymentProvider    string
 	XenditSecretKey    string
 	XenditWebhookToken string
+	S3Endpoint         string
+	S3Region           string
+	S3Bucket           string
+	S3AccessKeyID      string
+	S3SecretAccessKey  string
 }
 
 func LoadConfig() (*Config, error) {
@@ -65,6 +72,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	// Redis
+	redisURL := os.Getenv("REDIS_URL")
 	redisAddr := os.Getenv("REDIS_ADDR")
 	if redisAddr == "" {
 		redisHost := getEnv("REDIS_HOST", "localhost")
@@ -73,6 +81,8 @@ func LoadConfig() (*Config, error) {
 	}
 	redisPassword := getEnv("REDIS_PASSWORD", "")
 	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
+	redisTLSStr := getEnv("REDIS_TLS", "false")
+	redisTLS := redisTLSStr == "true" || redisTLSStr == "1"
 
 	jwtSecret := getEnv("JWT_SECRET", "masjidgo-secret-super-key-2026")
 	uploadDir := getEnv("UPLOAD_DIR", "./uploads")
@@ -92,17 +102,25 @@ func LoadConfig() (*Config, error) {
 	smtpPass := getEnv("SMTP_PASS", "")
 	smtpFrom := getEnv("SMTP_FROM", "no-reply@masjidgo.id")
 
-	paymentProvider := getEnv("PAYMENT_PROVIDER", "mock")
+	paymentProvider := getEnv("PAYMENT_PROVIDER", "xendit")
 	xenditSecretKey := getEnv("XENDIT_SECRET_KEY", "")
 	xenditWebhookToken := getEnv("XENDIT_WEBHOOK_TOKEN", "")
+
+	s3Endpoint := getEnv("S3_ENDPOINT", "")
+	s3Region := getEnv("S3_REGION", "")
+	s3Bucket := getEnv("S3_BUCKET", "")
+	s3AccessKeyID := getEnv("S3_ACCESS_KEY_ID", "")
+	s3SecretAccessKey := getEnv("S3_SECRET_ACCESS_KEY", "")
 
 	return &Config{
 		AppPort:            appPort,
 		AppEnv:             appEnv,
 		DBDSN:              dbDSN,
+		RedisURL:           redisURL,
 		RedisAddr:          redisAddr,
 		RedisPassword:      redisPassword,
 		RedisDB:            redisDB,
+		RedisTLS:           redisTLS,
 		JWTSecret:          jwtSecret,
 		JWTAccessTTL:       15 * time.Minute,
 		JWTRefreshTTL:      30 * 24 * time.Hour,
@@ -121,6 +139,11 @@ func LoadConfig() (*Config, error) {
 		PaymentProvider:    paymentProvider,
 		XenditSecretKey:    xenditSecretKey,
 		XenditWebhookToken: xenditWebhookToken,
+		S3Endpoint:         s3Endpoint,
+		S3Region:           s3Region,
+		S3Bucket:           s3Bucket,
+		S3AccessKeyID:      s3AccessKeyID,
+		S3SecretAccessKey:  s3SecretAccessKey,
 	}, nil
 }
 

@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 
 import { useLoadState } from '@/composables/useLoadState'
 import { fetchMosques } from '@/services/mosqueService'
-import type { Mosque } from '@/types/jamaah'
+import type { EntityId, Mosque } from '@/types/jamaah'
 
 /** Daftar masjid. Panggil `ensureLoaded()` di halaman yang membutuhkannya. */
 export const useMosqueStore = defineStore('mosques', () => {
@@ -18,8 +18,8 @@ export const useMosqueStore = defineStore('mosques', () => {
   const load = () => run(fetchMosques, apply)
   const ensureLoaded = () => ensure(fetchMosques, apply)
 
-  function getById(id: string) {
-    return list.value.find((mosque) => mosque.id === id)
+  function getById(id: EntityId) {
+    return list.value.find((mosque) => String(mosque.id) === String(id))
   }
 
   return { status, error, load, ensureLoaded, list, getById }

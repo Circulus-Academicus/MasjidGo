@@ -20,6 +20,7 @@ import (
 	redisRepo "github.com/kelompok-k04/masjidgo-backend/internal/repository/redis"
 	"github.com/kelompok-k04/masjidgo-backend/internal/usecase"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
+	"github.com/kelompok-k04/masjidgo-backend/pkg/storage"
 )
 
 func main() {
@@ -74,9 +75,27 @@ func main() {
 	donationUc := usecase.NewDonationUsecase(donationRepo, ledgerRepo, cfg)
 	adminUc := usecase.NewAdminUsecase(mosqueRepo, donationRepo, donationUc, notifRepo, eventRepo, userRepo)
 
+	// 6.5. Object Storage (S3-compatible / Backblaze B2 with local UPLOAD_DIR fallback)
+	store, err := storage.New(context.Background(), storage.Config{
+		Endpoint:        cfg.S3Endpoint,
+		Region:          cfg.S3Region,
+		Bucket:          cfg.S3Bucket,
+		AccessKeyID:     cfg.S3AccessKeyID,
+		SecretAccessKey: cfg.S3SecretAccessKey,
+		UploadDir:       cfg.UploadDir,
+	})
+	if err != nil {
+		log.Fatalf("Failed to initialize storage: %v", err)
+	}
+	if store.IsS3() {
+		log.Printf("Object storage initialized in S3 mode (bucket: %s, endpoint: %s)", cfg.S3Bucket, cfg.S3Endpoint)
+	} else {
+		log.Printf("Object storage initialized in local fallback mode (dir: %s)", cfg.UploadDir)
+	}
+
 	// 7. HTTP Handlers
 	authHandler := handler.NewAuthHandler(authUc)
-	mosqueHandler := handler.NewMosqueHandler(mosqueUc, cfg.UploadDir)
+	mosqueHandler := handler.NewMosqueHandlerWithStorage(mosqueUc, store)
 	dutyHandler := handler.NewDutyHandler(dutyUc)
 	eventHandler := handler.NewEventHandler(eventUc)
 	voucherHandler := handler.NewVoucherHandler(voucherUc)
@@ -84,7 +103,7 @@ func main() {
 	ledgerHandler := handler.NewLedgerHandler(ledgerUc)
 	notifHandler := handler.NewNotificationHandler(notifUc)
 	donationHandler := handler.NewDonationHandler(donationUc, donationRepo, mosqueRepo)
-	adminHandler := handler.NewAdminHandler(adminUc)
+	adminHandler := handler.NewAdminHandler(adminUc, store)
 	prayerHandler := handler.NewPrayerHandler(mosqueRepo, eventRepo)
 
 	// 8. Background Workers (Notification Dispatcher & Duty Reminder)
@@ -211,6 +230,7 @@ func main() {
 	// Verification KYC (Takmir)
 	mosques.Post("/:id/verification", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.SubmitVerification)
 	mosques.Get("/:id/verification", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.GetVerification)
+	mosques.Get("/:id/verification/document", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.DownloadVerificationDocument)
 
 	// Members (100% free multi-panitia)
 	mosques.Get("/:id/members", middleware.RequireMosqueRole(mosqueRepo), mosqueHandler.ListMembers)
@@ -256,6 +276,7 @@ func main() {
 	admin := api.Group("/admin", jwtManager.Protected(), middleware.RequireAdmin())
 	admin.Get("/verifications", adminHandler.ListVerifications)
 	admin.Get("/kyc-queue", adminHandler.ListVerifications)
+	admin.Get("/verifications/:id/document", adminHandler.DownloadVerificationDocument)
 	admin.Post("/verifications/:id/approve", adminHandler.ApproveVerification)
 	admin.Post("/mosques/:id/verify", adminHandler.ApproveMosque)
 	admin.Post("/verifications/:id/reject", adminHandler.RejectVerification)

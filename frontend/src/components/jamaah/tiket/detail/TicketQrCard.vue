@@ -19,6 +19,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 const isInactive = computed(
   () => props.ticket.status === 'Dibatalkan' || props.ticket.status === 'Selesai',
 )
+
 const isCheckedIn = computed(() => Boolean(props.ticket.checkedInAt))
 
 const qrImage = computed(() => {
@@ -39,6 +40,7 @@ function clearTimer() {
 async function loadQr() {
   if (isInactive.value || isCheckedIn.value) return
 
+  clearTimer()
   isLoading.value = true
   errorMessage.value = ''
 
@@ -54,7 +56,6 @@ async function loadQr() {
   token.value = result.data.token
   refreshSeconds.value = Math.max(result.data.refresh_interval || 30, 5)
 
-  clearTimer()
   timer = setInterval(() => {
     void loadQr()
   }, refreshSeconds.value * 1000)

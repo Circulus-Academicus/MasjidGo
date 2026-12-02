@@ -70,7 +70,9 @@ export async function registerRequest(input: {
   )
 }
 
-export async function verifyEmailRequest(token: string): Promise<ServiceResult<string>> {
+export async function verifyEmailRequest(
+  token: string,
+): Promise<ServiceResult<string>> {
   if (!token) return fail('Tautan verifikasi tidak valid atau sudah kedaluwarsa.')
 
   const result = await apiClient.post<ApiMessageResponse>(
@@ -171,7 +173,15 @@ export async function resetPasswordRequest(
   return ok(null)
 }
 
-/** Logout backend bersifat idempoten; kegagalan diabaikan oleh pemanggil. */
-export async function logoutRequest(): Promise<void> {
-  await apiClient.post<ApiMessageResponse>('/auth/logout', undefined, { skipRefresh: true })
+/** Logout backend bersifat idempoten. Refresh token digunakan untuk pencabutan sesi. */
+export async function logoutRequest(
+  refreshToken?: string | null,
+): Promise<void> {
+  await apiClient
+    .post<ApiMessageResponse>(
+      '/auth/logout',
+      refreshToken ? { refresh_token: refreshToken } : undefined,
+      { skipRefresh: true },
+    )
+    .catch(() => undefined)
 }

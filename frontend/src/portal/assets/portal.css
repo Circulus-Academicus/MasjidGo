@@ -1,0 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+/* Tampilan cetak Buku Kas (tidak ikut diberi awalan portal) */
+.tk-print {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .tk-print,
+  .tk-print * {
+    visibility: visible;
+  }
+  .tk-print {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    color: #000;
+    background: #fff;
+    font-family: sans-serif;
+  }
+  .tk-print h1 {
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+  .tk-print table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 12px;
+  }
+  .tk-print th,
+  .tk-print td {
+    border: 1px solid #999;
+    padding: 6px 8px;
+    text-align: left;
+  }
+}

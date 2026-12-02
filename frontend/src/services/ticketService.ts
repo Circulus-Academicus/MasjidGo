@@ -41,12 +41,14 @@ export async function fetchTicketSeeds(): Promise<ServiceResult<TicketSeed[]>> {
   return ok(seeds)
 }
 
+/** Membuat pendaftaran kegiatan. */
 export async function createEventRegistration(
   eventId: string,
 ): Promise<ServiceResult<ApiEventRegistration>> {
   return apiClient.post<ApiEventRegistration>(`/events/${eventId}/registrations`, undefined)
 }
 
+/** Membatalkan pendaftaran kegiatan. */
 export async function cancelEventRegistration(eventId: string): Promise<ServiceResult<null>> {
   const result = await apiClient.delete<unknown>(`/events/${eventId}/registrations`)
   return result.ok ? ok(null) : result
@@ -58,6 +60,7 @@ export type VoucherClaimResult = {
   message: string
 }
 
+/** Mengklaim voucher Jumat Berkah. */
 export async function claimVoucher(
   campaignId: string,
 ): Promise<ServiceResult<VoucherClaimResult>> {
