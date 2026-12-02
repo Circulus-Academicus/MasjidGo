@@ -1,9 +1,9 @@
 export type Mosque = {
-  id: number
+  id: string
   name: string
   address: string
   city: string
-  /** Jarak dummy dalam kilometer. */
+  /** Jarak dalam kilometer; dihitung dari koordinat pengguna bila tersedia. */
   distance: number
   /** Fasilitas utama yang ditonjolkan pada kartu. */
   facility: string
@@ -12,6 +12,10 @@ export type Mosque = {
   description: string
   fullDescription: string
   verified: boolean
+  lat?: number
+  lng?: number
+  slug?: string
+  status?: string
 }
 
 export type KajianDayGroup = 'hari-ini' | 'minggu-ini' | 'terdekat'
@@ -19,13 +23,13 @@ export type KajianDayGroup = 'hari-ini' | 'minggu-ini' | 'terdekat'
 export type KajianStatus = 'Pendaftaran Dibuka' | 'Kuota Penuh' | 'Selesai'
 
 export type Kajian = {
-  id: number
+  id: string
   title: string
   summary: string
   description: string
   speaker: string
   speakerRole: string
-  mosqueId: number
+  mosqueId: string
   mosque: string
   category: string
   /** Tanggal ISO (YYYY-MM-DD), sumber kebenaran untuk status. */
@@ -50,11 +54,11 @@ export type KajianSeed = Omit<Kajian, 'date' | 'status' | 'dayGroup'>
 export type JumatBerkahStatus = 'Kupon Tersedia' | 'Kupon Habis' | 'Selesai'
 
 export type JumatBerkah = {
-  id: number
+  id: string
   title: string
   summary: string
   description: string
-  mosqueId: number
+  mosqueId: string
   mosque: string
   /** Menu yang dibagikan, misalnya "Nasi ayam, lauk, dan buah". */
   menu: string
@@ -77,7 +81,7 @@ export type TicketStatus = 'Akan Datang' | 'Selesai' | 'Dibatalkan'
 export type TicketCategory = 'Kajian' | 'Jumat Berkah'
 
 export type Ticket = {
-  id: number
+  id: string
   title: string
   subtitle: string
   mosque: string
@@ -89,15 +93,24 @@ export type Ticket = {
   category: TicketCategory
   location: string
   description: string
-  /** ID kajian / Jumat Berkah asal tiket (bila ada di daftar kegiatan). */
-  eventId?: number
+  /** ID kajian / event asal tiket (bila ada di daftar kegiatan). */
+  eventId?: string
+  /** ID kampanye voucher untuk tiket Jumat Berkah. */
+  campaignId?: string
   attendee?: { name: string; email?: string }
+  /** Token QR dinamis dari backend; diperbarui saat detail tiket dibuka. */
+  qrToken?: string
+  qrExpiresInSec?: number
+  qrRefreshInterval?: number
+  checkedInAt?: string
+  /** Sumber tiket: pendaftaran kegiatan atau klaim kupon voucher. */
+  source?: 'event' | 'voucher'
 }
 
 export type TicketSeed = Omit<Ticket, 'date' | 'status'> & { cancelled?: boolean }
 
 export type Donation = {
-  id: number
+  id: string
   title: string
   organizer: string
   description: string
@@ -106,6 +119,8 @@ export type Donation = {
   target: number
   donors: number
   daysLeft: number
+  mosqueId?: string
+  status?: string
 }
 
 export type PrayerTime = {

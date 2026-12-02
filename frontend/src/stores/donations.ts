@@ -18,7 +18,7 @@ export const useDonationStore = defineStore('donations', () => {
   const load = () => run(fetchDonations, apply)
   const ensureLoaded = () => ensure(fetchDonations, apply)
 
-  function getById(id: number) {
+  function getById(id: string) {
     return list.value.find((donation) => donation.id === id)
   }
 

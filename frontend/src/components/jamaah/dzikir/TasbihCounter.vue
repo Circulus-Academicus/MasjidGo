@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useToast } from '@/composables/useToast'
-import { tasbihPresets } from '@/mocks/dzikir'
+import { tasbihPresets } from '@/constants/dzikir'
 import { useTasbihStore } from '@/stores/tasbih'
 import { formatNumber } from '@/utils/format'
 

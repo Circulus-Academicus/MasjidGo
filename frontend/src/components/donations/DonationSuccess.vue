@@ -4,7 +4,6 @@ import { formatRupiah } from '@/utils/format'
 
 defineProps<{
   amount: number
-  isAnonymous: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,9 +22,6 @@ const emit = defineEmits<{
     <p class="mt-2 text-sm leading-relaxed text-text-secondary">
       Donasi sebesar <span class="font-semibold text-text">{{ formatRupiah(amount) }}</span> via
       <span class="font-semibold text-text">QRIS</span>
-      <span v-if="isAnonymous">
-        sebagai <strong class="text-text">Hamba Allah (Anonim)</strong>
-      </span>
       sudah dicatat dan sedang menunggu verifikasi pembayaran.
     </p>
     <button type="button" class="btn btn-primary btn-lg mt-5 w-full" @click="emit('done')">

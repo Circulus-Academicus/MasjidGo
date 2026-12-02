@@ -9,7 +9,7 @@ defineProps<{
   speaker: string
   speakerRole: string
   mosque: string
-  mosqueId: number
+  mosqueId: string
   verified: boolean
   date: string
   time: string

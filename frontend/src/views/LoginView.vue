@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import BaseInput from '@/components/layout/BaseInput.vue'
 import PasswordInput from '@/components/layout/PasswordInput.vue'
+import RecaptchaField from '@/components/layout/RecaptchaField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
@@ -21,33 +22,53 @@ const form = reactive({
   rememberMe: true,
 })
 
+const captchaToken = ref('')
+const captchaRef = ref<InstanceType<typeof RecaptchaField> | null>(null)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+const needsVerification = ref(false)
 
 const isEmailValid = computed(() => isValidEmail(form.email))
 const canSubmit = computed(
-  () => isEmailValid.value && form.password.length > 0 && !isSubmitting.value,
+  () =>
+    isEmailValid.value &&
+    form.password.length > 0 &&
+    captchaToken.value.length > 0 &&
+    !isSubmitting.value,
 )
 
 // Tujuan setelah masuk (mis. halaman yang tadi butuh login).
 const redirectTo = computed(() => getSafeRedirect(route.query.redirect))
 const carryRedirect = computed(() => (route.query.redirect ? { redirect: redirectTo.value } : {}))
 
+const verifyLink = computed(() => ({
+  path: '/verifikasi-email',
+  query: form.email.trim() ? { email: form.email.trim() } : {},
+}))
+
 async function submitLogin() {
   if (!canSubmit.value) {
-    show('Isi email yang valid dan kata sandimu ya.', 'warning')
+    show('Isi email, kata sandi, dan selesaikan captcha ya.', 'warning')
     return
   }
 
   isSubmitting.value = true
   errorMessage.value = ''
+  needsVerification.value = false
 
-  const result = await auth.login(form.email.trim(), form.password, form.rememberMe)
+  const result = await auth.login(
+    form.email.trim(),
+    form.password,
+    form.rememberMe,
+    captchaToken.value,
+  )
 
   isSubmitting.value = false
 
   if (!result.ok) {
     errorMessage.value = result.message
+    needsVerification.value = /verifik|verified|aktivasi/i.test(result.message)
+    captchaRef.value?.reset()
     return
   }
 
@@ -82,8 +103,17 @@ async function submitLogin() {
         placeholder="Masukkan kata sandi"
       />
 
+      <RecaptchaField ref="captchaRef" v-model="captchaToken" />
+
       <p v-if="errorMessage" class="callout callout-warning text-xs" role="alert">
         {{ errorMessage }}
+      </p>
+
+      <p v-if="needsVerification" class="text-xs text-text-secondary">
+        Belum menerima email verifikasi?
+        <RouterLink :to="verifyLink" class="font-semibold text-primary hover:underline">
+          Verifikasi atau kirim ulang
+        </RouterLink>
       </p>
 
       <div class="flex items-center justify-between gap-3 pt-0.5">

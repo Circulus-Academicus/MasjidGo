@@ -6,6 +6,7 @@ import QrisPayment from '@/components/donations/QrisPayment.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useToast } from '@/composables/useToast'
+import { createDonation, type DonationCheckout } from '@/services/donationService'
 import { formatRupiah } from '@/utils/format'
 
 const MIN_AMOUNT = 10_000
@@ -16,7 +17,7 @@ type Step = 'form' | 'qris' | 'success'
 
 const props = defineProps<{
   open: boolean
-  donationId: number
+  donationId: string
   programTitle: string
   organizerName: string
 }>()
@@ -27,7 +28,8 @@ const { show } = useToast()
 const step = ref<Step>('form')
 const selectedAmount = ref(DEFAULT_AMOUNT)
 const customAmount = ref<number | string>('')
-const isAnonymous = ref(false)
+const isSubmitting = ref(false)
+const checkout = ref<DonationCheckout | null>(null)
 
 watch(
   () => props.open,
@@ -37,7 +39,8 @@ watch(
     step.value = 'form'
     selectedAmount.value = DEFAULT_AMOUNT
     customAmount.value = ''
-    isAnonymous.value = false
+    isSubmitting.value = false
+    checkout.value = null
   },
 )
 
@@ -49,19 +52,33 @@ const finalAmount = computed(() =>
   hasCustomAmount.value ? Number(customAmount.value) : selectedAmount.value,
 )
 
-const canSubmit = computed(() => finalAmount.value >= MIN_AMOUNT)
+const paidAmount = computed(() => checkout.value?.amount ?? finalAmount.value)
 
-// ID merchant contoh sampai terhubung ke penyedia QRIS asli.
-const merchantId = computed(() => `ID1026000${props.donationId}889`)
+const canSubmit = computed(() => finalAmount.value >= MIN_AMOUNT && !isSubmitting.value)
 
 function chooseAmount(amount: number) {
   selectedAmount.value = amount
   customAmount.value = ''
 }
 
-function goToPayment() {
+async function goToPayment() {
   if (!canSubmit.value) return
 
+  isSubmitting.value = true
+
+  const result = await createDonation({
+    campaignId: props.donationId,
+    amount: finalAmount.value,
+  })
+
+  isSubmitting.value = false
+
+  if (!result.ok) {
+    show(result.message, 'warning')
+    return
+  }
+
+  checkout.value = result.data
   step.value = 'qris'
 }
 
@@ -125,22 +142,10 @@ function confirmPayment() {
             placeholder="Contoh: 150000"
             class="input"
           />
-          <p v-if="!canSubmit" class="mt-1.5 text-xs text-danger">
+          <p v-if="!canSubmit && !isSubmitting" class="mt-1.5 text-xs text-danger">
             Donasi minimal {{ formatRupiah(MIN_AMOUNT) }}.
           </p>
         </div>
-
-        <label
-          class="mt-3.5 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/50 px-3.5 py-2.5 transition hover:border-primary-muted"
-        >
-          <div>
-            <span class="block text-sm font-semibold text-text">Donasi sebagai anonim</span>
-            <span class="block text-xs text-text-muted">
-              Nama kamu akan disembunyikan dari daftar donatur
-            </span>
-          </div>
-          <input v-model="isAnonymous" type="checkbox" class="h-4 w-4 accent-primary" />
-        </label>
 
         <div class="mt-3.5 flex items-center justify-between border-t border-border pt-3.5">
           <span class="text-sm text-text-secondary">Total donasi</span>
@@ -153,7 +158,7 @@ function confirmPayment() {
           :disabled="!canSubmit"
           @click="goToPayment"
         >
-          Lanjut ke pembayaran QRIS
+          {{ isSubmitting ? 'Menyiapkan QRIS…' : 'Lanjut ke pembayaran QRIS' }}
         </button>
       </template>
 
@@ -161,9 +166,10 @@ function confirmPayment() {
       <template v-else>
         <div class="mt-4">
           <QrisPayment
-            :amount="finalAmount"
+            :amount="paidAmount"
             :organizer-name="organizerName"
-            :merchant-id="merchantId"
+            :qr-string="checkout?.qrString"
+            :reference="checkout?.gatewayRef"
           />
         </div>
 
@@ -178,15 +184,10 @@ function confirmPayment() {
       </template>
 
       <p class="mt-3 text-center text-[11px] text-text-muted">
-        Simulasi pembayaran · QRIS contoh sebelum integrasi API
+        Status pembayaran diperbarui otomatis setelah gateway mengonfirmasi.
       </p>
     </div>
 
-    <DonationSuccess
-      v-else
-      :amount="finalAmount"
-      :is-anonymous="isAnonymous"
-      @done="emit('close')"
-    />
+    <DonationSuccess v-else :amount="paidAmount" @done="emit('close')" />
   </AppModal>
 </template>

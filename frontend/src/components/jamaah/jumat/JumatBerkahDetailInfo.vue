@@ -7,7 +7,7 @@ defineProps<{
   title: string
   summary: string
   mosque: string
-  mosqueId: number
+  mosqueId: string
   verified: boolean
   menu: string
   date: string

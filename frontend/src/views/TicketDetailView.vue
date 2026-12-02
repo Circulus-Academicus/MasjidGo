@@ -20,7 +20,7 @@ const ticketStore = useTicketStore()
 
 ticketStore.ensureLoaded()
 
-const ticket = computed(() => ticketStore.getById(Number(route.params.id)))
+const ticket = computed(() => ticketStore.getById(String(route.params.id)))
 
 async function copyBookingCode() {
   if (!ticket.value) return
@@ -109,7 +109,7 @@ async function copyBookingCode() {
 
             <!-- QR -->
             <aside class="space-y-4">
-              <TicketQrCard />
+              <TicketQrCard :ticket="ticket" />
             </aside>
           </div>
         </div>

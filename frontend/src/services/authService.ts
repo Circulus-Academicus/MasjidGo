@@ -1,83 +1,177 @@
-import { jamaahProfile } from '@/mocks/profile'
-import type { JamaahProfile } from '@/types/jamaah'
-import { fail, ok, wait, type ServiceResult } from '@/services/shared'
+import { apiClient } from '@/services/apiClient'
+import type {
+  ApiAuthResponse,
+  ApiMessageResponse,
+  ApiRegisterResponse,
+  ApiUser,
+} from '@/services/apiTypes'
+import { fail, ok, type ServiceResult } from '@/services/shared'
 import { MIN_PASSWORD_LENGTH } from '@/utils/validators'
 
-/**
- * Lapisan akses akun. SAAT INI DUMMY: tidak ada server, jadi semua permintaan
- * dianggap berhasil setelah jeda singkat. Saat API backend tersedia, cukup ganti
- * isi tiap fungsi dengan `fetch` dan petakan galat server ke `{ ok: false, message }`.
- */
-export async function loginRequest(
-    email: string,
-    password: string,
-): Promise<ServiceResult<JamaahProfile>> {
-    await wait()
+export type LoginResult = {
+  user: ApiUser
+  accessToken: string
+  refreshToken: string
+  expiresIn: number
+}
 
-    if (!password) return fail('Kata sandi wajib diisi.')
+export async function loginRequest(input: {
+  email: string
+  password: string
+  captchaToken?: string
+}): Promise<ServiceResult<LoginResult>> {
+  if (!input.password) return fail('Kata sandi wajib diisi.')
 
-    // Dummy: akun mana pun diterima dan memakai data profil contoh.
-    return ok({ ...jamaahProfile, email })
+  const result = await apiClient.post<ApiAuthResponse>(
+    '/auth/login',
+    {
+      email: input.email.trim(),
+      password: input.password,
+      captcha_token: input.captchaToken || undefined,
+    },
+    { captchaToken: input.captchaToken, skipRefresh: true },
+  )
+
+  if (!result.ok) return result
+
+  if (!result.data.access_token || !result.data.refresh_token) {
+    return fail('Server tidak mengirim token sesi. Silakan coba lagi.')
+  }
+
+  return ok({
+    user: result.data.user,
+    accessToken: result.data.access_token,
+    refreshToken: result.data.refresh_token,
+    expiresIn: result.data.expires_in,
+  })
 }
 
 export async function registerRequest(input: {
-    name: string
-    email: string
-    password: string
-}): Promise<ServiceResult<JamaahProfile>> {
-    await wait()
+  name: string
+  phone: string
+  email: string
+  password: string
+  captchaToken?: string
+}): Promise<ServiceResult<ApiRegisterResponse>> {
+  if (input.password.length < MIN_PASSWORD_LENGTH) {
+    return fail(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`)
+  }
 
-    if (input.password.length < MIN_PASSWORD_LENGTH) {
-        return fail(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`)
-    }
+  return apiClient.post<ApiRegisterResponse>(
+    '/auth/register',
+    {
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      email: input.email.trim(),
+      password: input.password,
+      captcha_token: input.captchaToken || undefined,
+    },
+    { captchaToken: input.captchaToken, skipRefresh: true },
+  )
+}
 
-    const joinedAt = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
-        new Date(),
-    )
+export async function verifyEmailRequest(token: string): Promise<ServiceResult<string>> {
+  if (!token) return fail('Tautan verifikasi tidak valid atau sudah kedaluwarsa.')
 
-    return ok({
-        name: input.name,
-        email: input.email,
-        phone: '',
-        city: '',
-        joinedAt,
-        stats: { kajian: 0, tiket: 0, donasi: 0 },
-    })
+  const result = await apiClient.post<ApiMessageResponse>(
+    '/auth/verify-email',
+    { token },
+    { skipRefresh: true },
+  )
+
+  if (!result.ok) return result
+
+  return ok(result.data?.message ?? 'Email berhasil diverifikasi.')
+}
+
+export async function resendVerificationRequest(
+  email: string,
+  captchaToken?: string,
+): Promise<ServiceResult<string>> {
+  const result = await apiClient.post<ApiMessageResponse>(
+    '/auth/resend-verification',
+    { email: email.trim(), captcha_token: captchaToken || undefined },
+    { captchaToken, skipRefresh: true },
+  )
+
+  if (!result.ok) return result
+
+  return ok(result.data?.message ?? 'Email aktivasi telah dikirim ulang.')
+}
+
+export async function fetchProfileRequest(): Promise<ServiceResult<ApiUser>> {
+  return apiClient.get<ApiUser>('/me')
+}
+
+export async function updateProfileRequest(patch: {
+  name?: string
+  email?: string
+  last_lat?: number
+  last_lng?: number
+}): Promise<ServiceResult<ApiUser>> {
+  return apiClient.patch<ApiUser>('/me', patch)
 }
 
 export async function changePasswordRequest(
-    currentPassword: string,
-    newPassword: string,
+  currentPassword: string,
+  newPassword: string,
 ): Promise<ServiceResult<null>> {
-    await wait()
+  if (currentPassword === newPassword) {
+    return fail('Kata sandi baru harus berbeda dari kata sandi saat ini.')
+  }
 
-    if (currentPassword === newPassword) {
-        return fail('Kata sandi baru harus berbeda dari kata sandi saat ini.')
-    }
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    return fail(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`)
+  }
 
-    // Dummy: kata sandi saat ini belum bisa diverifikasi tanpa server.
-    return ok(null)
+  const result = await apiClient.put<ApiMessageResponse>('/me/password', {
+    old_password: currentPassword,
+    new_password: newPassword,
+  })
+
+  if (!result.ok) return result
+
+  return ok(null)
 }
 
-export async function forgotPasswordRequest(email: string): Promise<ServiceResult<null>> {
-    await wait()
+export async function forgotPasswordRequest(
+  email: string,
+): Promise<ServiceResult<{ devToken?: string }>> {
+  if (!email) return fail('Email wajib diisi.')
 
-    if (!email) return fail('Email wajib diisi.')
+  const result = await apiClient.post<ApiMessageResponse>(
+    '/auth/forgot-password',
+    { email: email.trim() },
+    { skipRefresh: true },
+  )
 
-    // Server sebaiknya selalu membalas sukses agar keberadaan email tidak bocor.
-    return ok(null)
+  if (!result.ok) return result
+
+  return ok({ devToken: result.data?.dev_token })
 }
 
 export async function resetPasswordRequest(
-    token: string,
-    newPassword: string,
+  token: string,
+  newPassword: string,
 ): Promise<ServiceResult<null>> {
-    await wait()
+  if (!token) return fail('Tautan reset tidak valid atau sudah kedaluwarsa.')
 
-    if (!token) return fail('Tautan reset tidak valid atau sudah kedaluwarsa.')
-    if (newPassword.length < MIN_PASSWORD_LENGTH) {
-        return fail(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`)
-    }
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    return fail(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`)
+  }
 
-    return ok(null)
+  const result = await apiClient.post<ApiMessageResponse>(
+    '/auth/reset-password',
+    { token, new_password: newPassword },
+    { skipRefresh: true },
+  )
+
+  if (!result.ok) return result
+
+  return ok(null)
+}
+
+/** Logout backend bersifat idempoten; kegagalan diabaikan oleh pemanggil. */
+export async function logoutRequest(): Promise<void> {
+  await apiClient.post<ApiMessageResponse>('/auth/logout', undefined, { skipRefresh: true })
 }

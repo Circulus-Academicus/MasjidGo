@@ -15,9 +15,11 @@ export type MosqueApplicationInput = {
   phone: string
   note: string
   proof: ProofFileInfo
+  /** Berkas asli untuk diunggah; tidak disimpan di localStorage. */
+  proofFile?: File
 }
 
-export type MosqueApplication = MosqueApplicationInput & {
+export type MosqueApplication = Omit<MosqueApplicationInput, 'proofFile'> & {
   id: string
   status: MosqueApplicationStatus
   /** Waktu pengajuan (ISO datetime). */

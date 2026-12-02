@@ -3,17 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { useToast } from '@/composables/useToast'
 import { authMosqueImage } from '@/mocks/mosques'
-import { prayerCity, prayerTimes } from '@/mocks/profile'
+import { useAuthStore } from '@/stores/auth'
+import { usePrayerStore } from '@/stores/prayer'
 import { formatCountdown, formatFullDate, getPrayerState } from '@/utils/format'
 
-const { show } = useToast()
+const auth = useAuthStore()
+const prayer = usePrayerStore()
 
 const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | undefined
 
-const prayerState = computed(() => getPrayerState(prayerTimes, now.value))
+const times = computed(() => prayer.times)
+const city = computed(() => auth.profile.city || 'Jakarta')
+const prayerState = computed(() => getPrayerState(times.value, now.value))
 const countdown = computed(() =>
   prayerState.value.next ? formatCountdown(prayerState.value.remainingMs) : '--:--:--',
 )
@@ -23,11 +26,9 @@ function isNextPrayer(name: string): boolean {
   return prayerState.value.next?.name === name
 }
 
-function handleComingSoon(feature: string) {
-  show(`Fitur ${feature} sedang disiapkan.`, 'info')
-}
-
 onMounted(() => {
+  void prayer.ensureLoaded()
+
   timer = setInterval(() => {
     now.value = new Date()
   }, 1000)
@@ -54,7 +55,7 @@ onBeforeUnmount(() => {
         <div class="min-w-0">
           <p class="flex items-center gap-1.5 text-xs font-medium text-white/75">
             <AppIcon name="mapPin" :size="13" />
-            {{ prayerCity }}
+            {{ city }}
           </p>
 
           <p class="mt-2.5 text-[11px] font-semibold tracking-wide text-white/70 uppercase">
@@ -82,7 +83,7 @@ onBeforeUnmount(() => {
 
       <div class="mt-4 grid grid-cols-5 gap-1.5">
         <div
-          v-for="prayer in prayerTimes"
+          v-for="prayer in times"
           :key="prayer.name"
           class="rounded-md px-1 py-2 text-center transition-colors"
           :class="
@@ -103,7 +104,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-     <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+      <p v-if="prayer.status === 'error'" class="mt-2 text-[11px] text-white/80">
+        Jadwal salat gagal dimuat. Buka halaman ini lagi untuk mencoba ulang.
+      </p>
+
+      <div class="mt-4 flex flex-col gap-2 sm:flex-row">
         <RouterLink to="/kiblat" 
         class="btn btn-sm flex-1 border border-white/30 bg-black/20 text-white transition-colors hover:bg-white/15">
           <AppIcon name="compass" :size="15" />

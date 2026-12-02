@@ -19,13 +19,13 @@ const props = defineProps<{
   /** Sisa kursi (kajian) atau sisa kupon (Jumat Berkah). */
   remaining: number
   /** Terisi setelah tiket berhasil dibuat; menandai langkah sukses. */
-  ticketId?: number
+  ticketId?: string
 }>()
 
 const emit = defineEmits<{
   close: []
   submit: [attendee: Attendee]
-  viewTicket: [ticketId: number]
+  viewTicket: [ticketId: string]
 }>()
 
 const copy = {

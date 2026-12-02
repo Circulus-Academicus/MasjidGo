@@ -7,7 +7,7 @@ import TasbihCounter from '@/components/jamaah/dzikir/TasbihCounter.vue'
 import PageBanner from '@/components/ui/PageBanner.vue'
 import SegmentedTabs from '@/components/ui/SegmentedTabs.vue'
 import { useToast } from '@/composables/useToast'
-import { dzikirGroups, dzikirItems } from '@/mocks/dzikir'
+import { dzikirGroups, dzikirItems } from '@/constants/dzikir'
 import { useTasbihStore } from '@/stores/tasbih'
 import type { DzikirGroupId, DzikirItem } from '@/types/dzikir'
 

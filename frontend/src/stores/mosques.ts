@@ -18,7 +18,7 @@ export const useMosqueStore = defineStore('mosques', () => {
   const load = () => run(fetchMosques, apply)
   const ensureLoaded = () => ensure(fetchMosques, apply)
 
-  function getById(id: number) {
+  function getById(id: string) {
     return list.value.find((mosque) => mosque.id === id)
   }
 

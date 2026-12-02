@@ -2,17 +2,20 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { useLoadState } from '@/composables/useLoadState'
-import { fetchTicketSeeds } from '@/services/ticketService'
+import {
+  claimVoucher,
+  createEventRegistration,
+  fetchTicketSeeds,
+} from '@/services/ticketService'
+import { fail, ok, type ServiceResult } from '@/services/shared'
 import { useEventStore } from '@/stores/events'
 import type { Ticket, TicketCategory, TicketSeed } from '@/types/jamaah'
-import { buildTicket, makeBookingCode } from '@/utils/event'
-
-type Attendee = { name: string; email?: string }
+import { buildTicket } from '@/utils/event'
 
 /**
- * Tiket milik jamaah. Mendaftar kajian atau mengambil kupon Jumat Berkah
- * membuat tiket baru dan menambah jumlah peserta di store kegiatan.
- * Dimuat lewat `ticketService`; panggil `ensureLoaded()` di halaman yang membutuhkannya.
+ * Tiket milik jamaah dari backend: pendaftaran kegiatan (`/me/tickets`) dan
+ * klaim kupon (`/me/vouchers`). Aksi daftar/klaim memanggil API lalu memuat
+ * ulang daftar agar tiket dan kuota kegiatan tetap sinkron.
  */
 export const useTicketStore = defineStore('tickets', () => {
   const events = useEventStore()
@@ -38,78 +41,56 @@ export const useTicketStore = defineStore('tickets', () => {
     () => tickets.value.filter((ticket) => ticket.status === 'Akan Datang').length,
   )
 
-  function getById(id: number) {
+  function getById(id: string) {
     return tickets.value.find((ticket) => ticket.id === id)
   }
 
-  /** Tiket aktif untuk kegiatan tertentu; dipakai untuk mencegah daftar ganda. */
-  function findFor(category: TicketCategory, eventId: number) {
+  /** Tiket aktif untuk kegiatan/kupon tertentu; mencegah daftar atau klaim ganda. */
+  function findFor(category: TicketCategory, id: string) {
     return tickets.value.find(
       (ticket) =>
         ticket.category === category &&
-        ticket.eventId === eventId &&
+        (category === 'Jumat Berkah' ? ticket.campaignId === id : ticket.eventId === id) &&
         ticket.status !== 'Dibatalkan',
     )
   }
 
-  function nextId() {
-    return records.value.reduce((max, record) => Math.max(max, record.id), 0) + 1
-  }
-
-  function registerKajian(kajianId: number, attendee: Attendee): Ticket | null {
+  async function registerKajian(kajianId: string): Promise<ServiceResult<Ticket>> {
     const kajian = events.getKajianById(kajianId)
 
-    if (!kajian || kajian.status !== 'Pendaftaran Dibuka') return null
-    if (findFor('Kajian', kajianId)) return null
+    if (!kajian) return fail('Kajian tidak ditemukan.')
+    if (findFor('Kajian', kajianId)) return fail('Kamu sudah terdaftar di kajian ini.')
 
-    const id = nextId()
-    const record: TicketSeed = {
-      id,
-      title: kajian.title,
-      subtitle: kajian.category,
-      mosque: kajian.mosque,
-      dateISO: kajian.dateISO,
-      time: kajian.time,
-      bookingCode: makeBookingCode('KJ', kajian.dateISO, id),
-      category: 'Kajian',
-      eventId: kajian.id,
-      location: `${kajian.location}, ${kajian.city}`,
-      description: `${kajian.summary} Pemateri: ${kajian.speaker}.`,
-      attendee,
+    const created = await createEventRegistration(kajianId)
+    if (!created.ok) return created
+
+    await Promise.all([load(), events.load()])
+
+    const ticket = findFor('Kajian', kajianId)
+    if (!ticket) {
+      return fail('Pendaftaran tercatat, tetapi tiket belum tampil. Muat ulang halaman tiket.')
     }
 
-    records.value.unshift(record)
-    events.markJoined('Kajian', kajian.id)
-
-    return buildTicket(record)
+    return ok(ticket)
   }
 
-  function claimJumatBerkah(jumatBerkahId: number, attendee: Attendee): Ticket | null {
-    const item = events.getJumatBerkahById(jumatBerkahId)
+  async function claimJumatBerkah(campaignId: string): Promise<ServiceResult<Ticket>> {
+    const item = events.getJumatBerkahById(campaignId)
 
-    if (!item || item.status !== 'Kupon Tersedia') return null
-    if (findFor('Jumat Berkah', jumatBerkahId)) return null
+    if (!item) return fail('Jumat Berkah tidak ditemukan.')
+    if (findFor('Jumat Berkah', campaignId)) return fail('Kamu sudah mengambil kupon ini.')
 
-    const id = nextId()
-    const record: TicketSeed = {
-      id,
-      title: item.title,
-      subtitle: 'Sedekah Makanan Jamaah',
-      mosque: item.mosque,
-      dateISO: item.dateISO,
-      time: item.time,
-      bookingCode: makeBookingCode('JB', item.dateISO, id),
-      category: 'Jumat Berkah',
-      eventId: item.id,
-      location: `${item.location}, ${item.city}`,
-      description: `Kupon pengambilan ${item.menu.toLowerCase()} dalam kegiatan Jumat Berkah.`,
-      attendee,
+    const claim = await claimVoucher(campaignId)
+    if (!claim.ok) return claim
+
+    await Promise.all([load(), events.load()])
+
+    const ticket = findFor('Jumat Berkah', campaignId)
+    if (!ticket) {
+      return fail('Kupon tercatat, tetapi tiket belum tampil. Muat ulang halaman tiket.')
     }
 
-    records.value.unshift(record)
-    events.markJoined('Jumat Berkah', item.id)
-
-    return buildTicket(record)
+    return ok(ticket)
   }
 
   return {

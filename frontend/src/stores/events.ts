@@ -33,7 +33,7 @@ export const useEventStore = defineStore('events', () => {
   const load = () => run(fetchEventSeeds, apply)
   const ensureLoaded = () => ensure(fetchEventSeeds, apply)
 
-  function joinedCount(category: TicketCategory, id: number): number {
+  function joinedCount(category: TicketCategory, id: string): number {
     return joinedKeys.value.filter((key) => key === `${category}:${id}`).length
   }
 
@@ -65,15 +65,15 @@ export const useEventStore = defineStore('events', () => {
       .sort((a, b) => a.dateISO.localeCompare(b.dateISO)),
   )
 
-  function getKajianById(id: number) {
+  function getKajianById(id: string) {
     return kajianList.value.find((kajian) => kajian.id === id)
   }
 
-  function getJumatBerkahById(id: number) {
+  function getJumatBerkahById(id: string) {
     return jumatBerkahList.value.find((item) => item.id === id)
   }
 
-  function markJoined(category: TicketCategory, id: number) {
+  function markJoined(category: TicketCategory, id: string) {
     joinedKeys.value.push(`${category}:${id}`)
   }
 

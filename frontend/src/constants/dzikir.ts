@@ -1,8 +1,8 @@
 import type { DzikirGroup, DzikirItem, TasbihPreset } from '@/types/dzikir'
 
 /**
- * Data dzikir dummy (belum dari backend). Teks Arab, terjemahan, dan rujukan
- * sebaiknya ditelaah ustaz/DKM sebelum dipublikasikan.
+ * Konten dzikir & tasbih statis (bukan data pengguna). Teks Arab, terjemahan,
+ * dan rujukan sebaiknya ditelaah ustaz/DKM sebelum dipublikasikan.
  */
 export const defaultTasbihPreset: TasbihPreset = {
   id: 'subhanallah',

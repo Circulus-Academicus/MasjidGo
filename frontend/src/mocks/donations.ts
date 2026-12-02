@@ -1,9 +1,9 @@
-import type { Donation } from '@/types/jamaah'
+﻿import type { Donation } from '@/types/jamaah'
 
 /** Program donasi dummy sampai modul donasi backend tersedia. */
 export const donations: Donation[] = [
   {
-    id: 1,
+    id: '1',
     title: 'Renovasi Fasilitas Tempat Wudu',
     organizer: 'Takmir Masjid Al-Ikhlas',
     description:
@@ -16,7 +16,7 @@ export const donations: Donation[] = [
     daysLeft: 14,
   },
   {
-    id: 2,
+    id: '2',
     title: 'Bantuan Sembako Berkah Jumat',
     organizer: 'Lembaga ZISWAF Masjid Nurul Huda',
     description: 'Paket sembako bulanan untuk 120 keluarga prasejahtera di sekitar masjid.',
@@ -28,7 +28,7 @@ export const donations: Donation[] = [
     daysLeft: 6,
   },
   {
-    id: 3,
+    id: '3',
     title: 'Pembangunan Ruang Kajian',
     organizer: 'Takmir Masjid Raya Sheikh Zayed',
     description:
@@ -42,6 +42,6 @@ export const donations: Donation[] = [
   },
 ]
 
-export function getDonationById(id: number): Donation | undefined {
+export function getDonationById(id: string): Donation | undefined {
   return donations.find((donation) => donation.id === id)
 }

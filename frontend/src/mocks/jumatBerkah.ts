@@ -1,4 +1,4 @@
-import type { JumatBerkahSeed } from '@/types/jamaah'
+﻿import type { JumatBerkahSeed } from '@/types/jamaah'
 import { fridayISO } from '@/utils/date'
 
 /**
@@ -7,16 +7,16 @@ import { fridayISO } from '@/utils/date'
  */
 export const jumatBerkahSeeds: JumatBerkahSeed[] = [
   {
-    id: 1,
+    id: '1',
     title: 'Paket Nasi Berkah',
     summary: 'Sedekah makan siang untuk jamaah dan warga sekitar.',
     description:
       'Kegiatan berbagi paket makan siang setelah salat Jumat. Kupon diambil lewat aplikasi, lalu ditunjukkan kepada panitia di lokasi. Satu kupon berlaku untuk satu paket.',
-    mosqueId: 2,
+    mosqueId: '2',
     mosque: 'Masjid Agung Surakarta',
     menu: 'Nasi ayam, lauk, dan buah',
     dateISO: fridayISO(0),
-    time: '12.30–13.15 WIB',
+    time: '12.30â€“13.15 WIB',
     location: 'Serambi Masjid Agung Surakarta',
     city: 'Surakarta, Jawa Tengah',
     image: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?w=1000',
@@ -25,16 +25,16 @@ export const jumatBerkahSeeds: JumatBerkahSeed[] = [
     verified: true,
   },
   {
-    id: 2,
+    id: '2',
     title: 'Nasi Kotak Jumat Berkah',
     summary: 'Nasi kotak dan air mineral setelah salat Jumat.',
     description:
       'Pembagian nasi kotak untuk jamaah yang hadir salat Jumat. Datang lebih awal agar kebagian, dan tunjukkan kode QR pada tiket saat pengambilan.',
-    mosqueId: 4,
+    mosqueId: '4',
     mosque: 'Masjid Al-Ikhlas',
     menu: 'Nasi kotak dan air mineral',
     dateISO: fridayISO(0),
-    time: '11.45–12.45 WIB',
+    time: '11.45â€“12.45 WIB',
     location: 'Aula Masjid Al-Ikhlas',
     city: 'Surakarta, Jawa Tengah',
     image: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?w=1000',
@@ -43,16 +43,16 @@ export const jumatBerkahSeeds: JumatBerkahSeed[] = [
     verified: true,
   },
   {
-    id: 3,
+    id: '3',
     title: 'Sedekah Nasi Bungkus & Es Teh',
     summary: 'Berbagi nasi bungkus dan es teh untuk jamaah.',
     description:
       'Program rutin Jumat Berkah dari donatur jamaah. Kupon dibatasi satu per orang dan dibagikan di serambi masjid setelah salat Jumat.',
-    mosqueId: 3,
+    mosqueId: '3',
     mosque: 'Masjid Nurul Huda',
     menu: 'Nasi bungkus dan es teh',
     dateISO: fridayISO(1),
-    time: '12.00–13.00 WIB',
+    time: '12.00â€“13.00 WIB',
     location: 'Serambi Masjid',
     city: 'Surakarta, Jawa Tengah',
     image: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?w=1000',
@@ -61,15 +61,15 @@ export const jumatBerkahSeeds: JumatBerkahSeed[] = [
     verified: true,
   },
   {
-    id: 4,
+    id: '4',
     title: 'Paket Makan Siang',
     summary: 'Paket makan siang untuk jamaah salat Jumat.',
     description: 'Kegiatan Jumat Berkah berupa pembagian paket makan siang untuk jamaah.',
-    mosqueId: 4,
+    mosqueId: '4',
     mosque: 'Masjid Al-Ikhlas',
     menu: 'Paket makan siang',
     dateISO: fridayISO(-1),
-    time: '12.00–13.00 WIB',
+    time: '12.00â€“13.00 WIB',
     location: 'Aula Masjid Al-Ikhlas',
     city: 'Surakarta, Jawa Tengah',
     image: 'https://images.unsplash.com/photo-1601142634808-38923eb7c560?auto=format&fit=crop&w=1200&q=80',
@@ -78,16 +78,16 @@ export const jumatBerkahSeeds: JumatBerkahSeed[] = [
     verified: true,
   },
   {
-    id: 5,
+    id: '5',
     title: 'Soto Berkah Jumat',
     summary: 'Semangkuk soto hangat untuk jamaah dan warga sekitar.',
     description:
       'Pembagian soto ayam dan nasi setelah salat Jumat. Pengambilan dilakukan di halaman masjid dengan menunjukkan kode QR pada tiket.',
-    mosqueId: 1,
+    mosqueId: '1',
     mosque: 'Masjid Raya Sheikh Zayed',
     menu: 'Soto ayam dan nasi',
     dateISO: fridayISO(1),
-    time: '12.15–13.15 WIB',
+    time: '12.15â€“13.15 WIB',
     location: 'Halaman Masjid Raya Sheikh Zayed',
     city: 'Surakarta, Jawa Tengah',
     image: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?w=1000',

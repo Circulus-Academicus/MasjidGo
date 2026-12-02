@@ -45,7 +45,7 @@ function reload() {
 const showClaimModal = ref(false)
 const createdTicket = ref<Ticket | null>(null)
 
-const item = computed(() => events.getJumatBerkahById(Number(route.params.id)))
+const item = computed(() => events.getJumatBerkahById(String(route.params.id)))
 
 const existingTicket = computed(() =>
   item.value ? ticketStore.findFor('Jumat Berkah', item.value.id) : undefined,
@@ -83,20 +83,20 @@ function handleCta() {
   showClaimModal.value = true
 }
 
-function submitClaim(attendee: { name: string; email: string }) {
+async function submitClaim() {
   if (!item.value) return
 
-  const ticket = ticketStore.claimJumatBerkah(item.value.id, attendee)
+  const result = await ticketStore.claimJumatBerkah(item.value.id)
 
-  if (!ticket) {
-    show('Kupon belum bisa diambil. Muat ulang halaman lalu coba lagi.', 'warning')
+  if (!result.ok) {
+    show(result.message, 'warning')
     return
   }
 
-  createdTicket.value = ticket
+  createdTicket.value = result.data
 }
 
-function viewTicket(ticketId: number) {
+function viewTicket(ticketId: string) {
   showClaimModal.value = false
   router.push(`/profil/tiket/${ticketId}`)
 }

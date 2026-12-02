@@ -19,7 +19,7 @@ const showModal = ref(false)
 
 store.ensureLoaded()
 
-const donation = computed(() => store.getById(Number(route.params.id)))
+const donation = computed(() => store.getById(String(route.params.id)))
 
 const percent = computed(() =>
   donation.value ? Math.round(progressPercent(donation.value.collected, donation.value.target)) : 0,

@@ -1,4 +1,4 @@
-import type { Mosque } from '@/types/jamaah'
+﻿import type { Mosque } from '@/types/jamaah'
 
 /** Foto masjid untuk hero beranda. */
 export const heroMosqueImage =
@@ -14,7 +14,7 @@ export const authMosqueImage =
  */
 export const mosques: Mosque[] = [
   {
-    id: 1,
+    id: '1',
     name: 'Masjid Raya Sheikh Zayed',
     address: 'Jl. Ahmad Yani, Banjarsari, Surakarta',
     city: 'Surakarta, Jawa Tengah',
@@ -36,7 +36,7 @@ export const mosques: Mosque[] = [
     verified: true,
   },
   {
-    id: 2,
+    id: '2',
     name: 'Masjid Agung Surakarta',
     address: 'Jl. Masjid Agung No. 1, Pasar Kliwon, Surakarta',
     city: 'Surakarta, Jawa Tengah',
@@ -52,7 +52,7 @@ export const mosques: Mosque[] = [
     verified: true,
   },
   {
-    id: 3,
+    id: '3',
     name: 'Masjid Nurul Huda',
     address: 'Jl. Pajang, Laweyan, Surakarta',
     city: 'Surakarta, Jawa Tengah',
@@ -67,7 +67,7 @@ export const mosques: Mosque[] = [
     verified: true,
   },
   {
-    id: 4,
+    id: '4',
     name: 'Masjid Al-Ikhlas',
     address: 'Jl. Kolonel Sutarto, Jebres, Surakarta',
     city: 'Surakarta, Jawa Tengah',
@@ -82,7 +82,7 @@ export const mosques: Mosque[] = [
     verified: true,
   },
   {
-    id: 5,
+    id: '5',
     name: 'Masjid Baiturrahman',
     address: 'Jl. Adi Soemarmo, Colomadu, Karanganyar',
     city: 'Karanganyar, Jawa Tengah',
@@ -91,13 +91,13 @@ export const mosques: Mosque[] = [
     facilities: ['Ruang kajian', 'Tempat wudu', 'Area parkir'],
     image:
       'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1200&q=80',
-    description: 'Masjid perjalanan dengan fasilitas musholla musafir dan kajian ba’da maghrib.',
+    description: 'Masjid perjalanan dengan fasilitas musholla musafir dan kajian baâ€™da maghrib.',
     fullDescription:
-      'Masjid Baiturrahman melayani jamaah di kawasan Colomadu, termasuk musafir yang melintas. Kegiatan kajian ba’da maghrib rutin dilaksanakan setiap pekan.',
+      'Masjid Baiturrahman melayani jamaah di kawasan Colomadu, termasuk musafir yang melintas. Kegiatan kajian baâ€™da maghrib rutin dilaksanakan setiap pekan.',
     verified: false,
   },
   {
-    id: 6,
+    id: '6',
     name: 'Masjid Al-Muhajirin',
     address: 'Jl. Mojosongo, Jebres, Surakarta',
     city: 'Surakarta, Jawa Tengah',
@@ -113,6 +113,6 @@ export const mosques: Mosque[] = [
   },
 ]
 
-export function getMosqueById(id: number): Mosque | undefined {
+export function getMosqueById(id: string): Mosque | undefined {
   return mosques.find((mosque) => mosque.id === id)
 }

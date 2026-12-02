@@ -131,6 +131,12 @@ const router = createRouter({
       meta: { title: 'Daftar', guestOnly: true },
     },
     {
+      path: '/verifikasi-email',
+      name: 'verifikasi-email',
+      component: () => import('../views/VerifyEmailView.vue'),
+      meta: { title: 'Verifikasi Email' },
+    },
+    {
       path: '/lupa-password',
       name: 'lupa-password',
       component: () => import('../views/ForgotPasswordView.vue'),

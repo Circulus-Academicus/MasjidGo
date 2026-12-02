@@ -51,7 +51,7 @@ services:
     environment:
       PORT: "8080"
       APP_ENV: ${APP_ENV:-development}
-      BASE_URL: ${BASE_URL:-http://localhost:8081}
+      BASE_URL: ${BASE_URL:-http://localhost:8082}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
       SYSTEM_USER_ID: ${SYSTEM_USER_ID:-00000000-0000-7000-8000-000000000001}
       DB_HOST: postgres
@@ -80,7 +80,7 @@ services:
     volumes:
       - ./backend/uploads:/var/www/uploads
     ports:
-      - "${BACKEND_PORT:-8081}:8080"
+      - "${BACKEND_PORT:-8082}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,7 +96,9 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-6Le-EDsuAAAAAIRITY5UhU7KZM0sPoVYbiu6CKZx}
+        VITE_TAKMIR_URL: ${VITE_TAKMIR_URL:-}
     container_name: cek_app_frontend
     restart: unless-stopped
     ports:

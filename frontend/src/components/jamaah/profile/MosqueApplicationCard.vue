@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -24,26 +24,6 @@ const statusNote: Record<MosqueApplicationStatus, string> = {
   Ditolak: 'Pengajuan belum dapat disetujui. Perbaiki datanya lalu ajukan kembali.',
 }
 
-// Pembatalan butuh dua kali ketuk agar tidak terjadi karena salah sentuh.
-const isConfirmingCancel = ref(false)
-let cancelTimer: ReturnType<typeof setTimeout> | undefined
-
-function requestCancel() {
-  if (!isConfirmingCancel.value) {
-    isConfirmingCancel.value = true
-    cancelTimer = setTimeout(() => {
-      isConfirmingCancel.value = false
-    }, 3000)
-
-    return
-  }
-
-  clearTimeout(cancelTimer)
-  isConfirmingCancel.value = false
-  store.cancel()
-}
-
-onBeforeUnmount(() => clearTimeout(cancelTimer))
 </script>
 
 <template>
@@ -117,15 +97,6 @@ onBeforeUnmount(() => clearTimeout(cancelTimer))
         Ajukan kembali
       </RouterLink>
 
-      <button
-        v-if="application.status === 'Menunggu Verifikasi'"
-        type="button"
-        class="btn btn-md"
-        :class="isConfirmingCancel ? 'btn-danger' : 'btn-ghost'"
-        @click="requestCancel"
-      >
-        {{ isConfirmingCancel ? 'Ketuk lagi untuk membatalkan' : 'Batalkan pengajuan' }}
-      </button>
     </div>
   </section>
 
