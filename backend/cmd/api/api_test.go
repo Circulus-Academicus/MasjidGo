@@ -63,7 +63,7 @@ func setupTestApp(t *testing.T) (*fiber.App, *pgRepo.DB, *redisRepo.RedisClient,
 	ledgerRepo := pgRepo.NewLedgerRepository(db.Pool)
 	notifRepo := pgRepo.NewNotificationRepository(db.Pool)
 
-	jwtManager := middleware.NewJWTManager(cfg)
+	jwtManager := middleware.NewJWTManager(cfg, rClient)
 	captchaMiddleware := middleware.CaptchaMiddleware()
 
 	authUc := usecase.NewAuthUsecase(userRepo, mosqueRepo, jwtManager, rClient, cfg)

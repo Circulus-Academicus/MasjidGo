@@ -123,6 +123,26 @@ func (h *AuthHandler) RefreshToken(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) Logout(c *fiber.Ctx) error {
+	var accessToken string
+	authHeader := c.Get("Authorization")
+	if authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			accessToken = strings.TrimSpace(parts[1])
+		}
+	}
+
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if len(c.Body()) > 0 {
+		_ = c.BodyParser(&req)
+	}
+
+	if err := h.authUc.Logout(c.Context(), accessToken, req.RefreshToken); err != nil {
+		return err
+	}
+
 	return response.OK(c, fiber.Map{"message": "Sesi berhasil ditutup"})
 }
 

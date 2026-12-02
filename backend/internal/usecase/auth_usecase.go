@@ -274,7 +274,55 @@ func (u *AuthUsecase) Login(ctx context.Context, req *domain.LoginRequest) (*dom
 	}, nil
 }
 
+func (u *AuthUsecase) blacklistToken(ctx context.Context, token string, fallbackTTL time.Duration) {
+	token = strings.TrimSpace(token)
+	if token == "" || u.redis == nil {
+		return
+	}
+
+	ttl := fallbackTTL
+	if claims, err := u.jwtManager.VerifyToken(token); err == nil && claims.ExpiresAt != nil {
+		remaining := time.Until(claims.ExpiresAt.Time)
+		if remaining <= 0 {
+			return
+		}
+		ttl = remaining
+	}
+
+	if err := u.redis.BlacklistToken(ctx, token, ttl); err != nil {
+		log.Printf("Warning: failed to blacklist token in redis: %v", err)
+	}
+}
+
+func (u *AuthUsecase) Logout(ctx context.Context, accessToken, refreshToken string) error {
+	accessFallback := 30 * time.Second
+	refreshFallback := 30 * 24 * time.Hour
+	if u.cfg != nil {
+		if u.cfg.JWTAccessTTL > 0 {
+			accessFallback = u.cfg.JWTAccessTTL
+		}
+		if u.cfg.JWTRefreshTTL > 0 {
+			refreshFallback = u.cfg.JWTRefreshTTL
+		}
+	}
+
+	u.blacklistToken(ctx, accessToken, accessFallback)
+	u.blacklistToken(ctx, refreshToken, refreshFallback)
+	return nil
+}
+
 func (u *AuthUsecase) RefreshToken(ctx context.Context, refreshToken string) (*domain.AuthResponse, error) {
+	refreshToken = strings.TrimSpace(refreshToken)
+	if refreshToken == "" {
+		return nil, domain.NewAppError(401, "INVALID_TOKEN", "Refresh token tidak valid atau telah kedaluwarsa")
+	}
+
+	if u.redis != nil {
+		if blacklisted, err := u.redis.IsTokenBlacklisted(ctx, refreshToken); err == nil && blacklisted {
+			return nil, domain.NewAppError(401, "INVALID_TOKEN", "Refresh token telah dicabut atau kedaluwarsa")
+		}
+	}
+
 	claims, err := u.jwtManager.VerifyToken(refreshToken)
 	if err != nil {
 		return nil, domain.NewAppError(401, "INVALID_TOKEN", "Refresh token tidak valid atau telah kedaluwarsa")
@@ -302,6 +350,13 @@ func (u *AuthUsecase) RefreshToken(ctx context.Context, refreshToken string) (*d
 	if err != nil {
 		return nil, err
 	}
+
+	// Rotate: blacklist the old refresh token so it cannot be reused
+	refreshFallback := 30 * 24 * time.Hour
+	if u.cfg != nil && u.cfg.JWTRefreshTTL > 0 {
+		refreshFallback = u.cfg.JWTRefreshTTL
+	}
+	u.blacklistToken(ctx, refreshToken, refreshFallback)
 
 	return &domain.AuthResponse{
 		AccessToken:  accessToken,

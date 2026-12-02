@@ -173,15 +173,19 @@ export async function resetPasswordRequest(
   return ok(null)
 }
 
-/** Logout backend bersifat idempoten. Refresh token digunakan untuk pencabutan sesi. */
+/** Logout backend bersifat idempoten. Access & refresh token digunakan untuk pencabutan sesi. */
 export async function logoutRequest(
   refreshToken?: string | null,
+  accessToken?: string | null,
 ): Promise<void> {
   await apiClient
     .post<ApiMessageResponse>(
       '/auth/logout',
       refreshToken ? { refresh_token: refreshToken } : undefined,
-      { skipRefresh: true },
+      {
+        skipRefresh: true,
+        ...(accessToken ? { token: accessToken } : {}),
+      },
     )
     .catch(() => undefined)
 }

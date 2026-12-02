@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kelompok-k04/masjidgo-backend/config"
 	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
+	redisRepo "github.com/kelompok-k04/masjidgo-backend/internal/repository/redis"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
 )
 
@@ -20,11 +21,16 @@ type JWTClaims struct {
 }
 
 type JWTManager struct {
-	cfg *config.Config
+	cfg   *config.Config
+	redis *redisRepo.RedisClient
 }
 
-func NewJWTManager(cfg *config.Config) *JWTManager {
-	return &JWTManager{cfg: cfg}
+func NewJWTManager(cfg *config.Config, redisClient ...*redisRepo.RedisClient) *JWTManager {
+	var r *redisRepo.RedisClient
+	if len(redisClient) > 0 {
+		r = redisClient[0]
+	}
+	return &JWTManager{cfg: cfg, redis: r}
 }
 
 func (j *JWTManager) GenerateTokens(user *domain.User) (string, string, int64, error) {
@@ -111,6 +117,12 @@ func (j *JWTManager) Protected() fiber.Handler {
 			return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Token tidak valid atau telah kedaluwarsa")
 		}
 
+		if j.redis != nil {
+			if blacklisted, err := j.redis.IsTokenBlacklisted(c.Context(), parts[1]); err == nil && blacklisted {
+				return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Sesi telah berakhir atau token telah dicabut")
+			}
+		}
+
 		uid, err := uuid.Parse(claims.UserID)
 		if err != nil {
 			return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "User ID dalam token tidak valid")
@@ -130,10 +142,18 @@ func (j *JWTManager) OptionalAuth() fiber.Handler {
 		if authHeader != "" {
 			parts := strings.SplitN(authHeader, " ", 2)
 			if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
-				if claims, err := j.VerifyToken(parts[1]); err == nil {
-					if uid, err := uuid.Parse(claims.UserID); err == nil {
-						c.Locals("userID", uid)
-						c.Locals("userRole", domain.SystemRole(claims.SystemRole))
+				blacklisted := false
+				if j.redis != nil {
+					if b, err := j.redis.IsTokenBlacklisted(c.Context(), parts[1]); err == nil && b {
+						blacklisted = true
+					}
+				}
+				if !blacklisted {
+					if claims, err := j.VerifyToken(parts[1]); err == nil {
+						if uid, err := uuid.Parse(claims.UserID); err == nil {
+							c.Locals("userID", uid)
+							c.Locals("userRole", domain.SystemRole(claims.SystemRole))
+						}
 					}
 				}
 			}

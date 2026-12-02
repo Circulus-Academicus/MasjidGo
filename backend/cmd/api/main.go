@@ -60,7 +60,7 @@ func main() {
 	notifRepo := pgRepo.NewNotificationRepository(db.Pool)
 
 	// 5. Middlewares & JWT
-	jwtManager := middleware.NewJWTManager(cfg)
+	jwtManager := middleware.NewJWTManager(cfg, rClient)
 	captchaMiddleware := middleware.CaptchaMiddleware()
 
 	// 6. Usecases
