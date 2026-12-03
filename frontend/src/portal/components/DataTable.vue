@@ -36,6 +36,9 @@ const pick = (r: T) =>
         </tr>
       </thead>
       <tbody>
+        <tr v-if="!rows.length" class="empty-row">
+          <td :colspan="columns.length">Tidak ada data yang cocok dengan filter.</td>
+        </tr>
         <tr
           v-for="r in rows"
           :key="r.id"

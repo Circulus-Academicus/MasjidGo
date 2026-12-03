@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { usePortalIdentity } from '../identity'
@@ -8,14 +9,14 @@ import UiCard from '../components/UiCard.vue'
 import UiBadge from '../components/UiBadge.vue'
 import SectionHead from '../components/SectionHead.vue'
 import DataTable from '../components/DataTable.vue'
-import { activities, dashKyc } from '../data'
+import { admin, failedWebhookCount, pendingKycCount } from '../store'
 
 const router = useRouter()
 const me = usePortalIdentity()
-const stats = [
+const stats = computed(() => [
   {
     label: 'Antrean KYC Menunggu',
-    value: '12',
+    value: String(pendingKycCount.value),
     icon: ClipboardCheck,
     to: '/admin/kyc',
     tone: 'orange',
@@ -23,7 +24,7 @@ const stats = [
   },
   {
     label: 'Total Masjid Terverifikasi',
-    value: '1.192',
+    value: String(admin.mosques.filter((m) => m.status === 'Terverifikasi').length),
     icon: Mosque,
     to: '/admin/masjid',
     tone: 'green',
@@ -31,13 +32,14 @@ const stats = [
   },
   {
     label: 'Webhook Pembayaran Gagal',
-    value: '5',
+    value: String(failedWebhookCount.value),
     icon: Webhook,
     to: '/admin/webhook',
     tone: 'red',
     badge: 'Perlu tindakan',
   },
-]
+])
+const dashKyc = computed(() => admin.kyc.filter((r) => r.status === 'Menunggu').slice(0, 4))
 const columns = [
   { key: 'name', label: 'Nama Masjid' },
   { key: 'city', label: 'Kota' },
@@ -75,8 +77,8 @@ const columns = [
           ><strong>{{ row.name }}</strong></template
         >
         <template #cell-status><UiBadge tone="orange">Menunggu</UiBadge></template>
-        <template #cell-action
-          ><button class="row-action" @click="router.push('/admin/kyc/KYC-2401')">
+        <template #cell-action="{ row }"
+          ><button class="row-action" @click="router.push('/admin/kyc/' + row.id)">
             Tinjau <ArrowRight :size="13" /></button
         ></template>
       </DataTable>
@@ -84,7 +86,7 @@ const columns = [
     <UiCard class="activity-card">
       <SectionHead title="Aktivitas Terakhir" subtitle="Jejak perubahan terbaru" />
       <div class="timeline">
-        <div v-for="(a, i) in activities" :key="i" class="timeline-item">
+        <div v-for="(a, i) in admin.activities" :key="i" class="timeline-item">
           <div class="timeline-dot">
             <Bot v-if="a[0] === 'Sistem'" :size="14" /><User v-else :size="14" />
           </div>

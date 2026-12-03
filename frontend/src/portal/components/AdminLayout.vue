@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import '../assets/portal.css'
 import '../assets/admin.css'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -23,7 +23,7 @@ import { menu } from '../data'
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
-import { ui } from '../store'
+import { failedWebhookCount, pendingKycCount, ui } from '../store'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,12 +38,30 @@ const states = [
 const isActive = (path: string) => route.path === path || route.path.startsWith(path + '/')
 const goJamaah = () => {
   profileOpen.value = false
+  bellOpen.value = false
   router.push('/')
 }
 const logout = () => {
   profileOpen.value = false
+  bellOpen.value = false
   auth.logout()
   router.push('/masuk')
+}
+
+// kotak cari di topbar: Enter membuka daftar Masjid dengan kata kunci itu
+const searchQ = ref('')
+const submitSearch = () => {
+  const q = searchQ.value.trim()
+  router.push({ path: '/admin/masjid', query: q ? { q } : {} })
+}
+
+// menu notifikasi
+const bellOpen = ref(false)
+const bellRef = ref<HTMLElement | null>(null)
+const alertCount = computed(() => pendingKycCount.value + failedWebhookCount.value)
+const goTo = (path: string) => {
+  bellOpen.value = false
+  router.push(path)
 }
 
 // menu profil admin
@@ -52,8 +70,14 @@ const profileRef = ref<HTMLElement | null>(null)
 const onDocClick = (e: MouseEvent) => {
   if (profileOpen.value && profileRef.value && !profileRef.value.contains(e.target as Node))
     profileOpen.value = false
+  if (bellOpen.value && bellRef.value && !bellRef.value.contains(e.target as Node))
+    bellOpen.value = false
 }
-const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (profileOpen.value = false)
+const onKey = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return
+  profileOpen.value = false
+  bellOpen.value = false
+}
 onMounted(() => {
   document.addEventListener('mousedown', onDocClick)
   window.addEventListener('keydown', onKey)
@@ -79,7 +103,7 @@ onBeforeUnmount(() => {
           >
             <component :is="m.icon" :size="19" />
             <span>{{ m.label }}</span>
-            <b v-if="m.path === '/kyc'">12</b>
+            <b v-if="m.path === '/admin/kyc' && pendingKycCount">{{ pendingKycCount }}</b>
           </button>
         </nav>
         <div class="sidebar-bottom">
@@ -97,7 +121,7 @@ onBeforeUnmount(() => {
 
       <div class="app-main">
         <header class="topbar">
-          <SearchBox placeholder="Cari masjid atau transaksi..." />
+          <SearchBox v-model="searchQ" placeholder="Cari masjid..." @submit="submitSearch" />
           <div class="topbar-right">
             <div
               class="state-switch"
@@ -113,8 +137,32 @@ onBeforeUnmount(() => {
                 {{ s[1] }}
               </button>
             </div>
-            <button class="notification" aria-label="Notifikasi">
-              <Bell :size="20" /><span />
+            <div ref="bellRef" class="bell-wrap">
+              <button
+                class="notification"
+                aria-label="Notifikasi"
+                aria-haspopup="menu"
+                :aria-expanded="bellOpen"
+                @click="bellOpen = !bellOpen"
+              >
+                <Bell :size="20" /><span v-if="alertCount" />
+              </button>
+              <div v-if="bellOpen" class="notif-menu" role="menu" aria-label="Notifikasi">
+                <h3>Perlu tindakan</h3>
+                <button v-if="pendingKycCount" role="menuitem" @click="goTo('/admin/kyc')">
+                  Antrean KYC menunggu <b>{{ pendingKycCount }}</b>
+                </button>
+                <button v-if="failedWebhookCount" role="menuitem" @click="goTo('/admin/webhook')">
+                  Webhook pembayaran gagal <b class="red">{{ failedWebhookCount }}</b>
+                </button>
+                <p v-if="!alertCount" class="notif-empty">Tidak ada yang perlu ditindaklanjuti.</p>
+              </div>
+            </div>
+            <button class="topbar-action" @click="goJamaah">
+              <ArrowLeft :size="16" /> Halaman Jamaah
+            </button>
+            <button class="topbar-action danger" @click="logout">
+              <LogOut :size="16" /> Keluar
             </button>
             <div ref="profileRef" class="profile-wrap">
               <button

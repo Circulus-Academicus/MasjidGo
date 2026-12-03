@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
   Check,
@@ -19,43 +19,76 @@ import UiBadge from '../components/UiBadge.vue'
 import UiButton from '../components/UiButton.vue'
 import SectionHead from '../components/SectionHead.vue'
 import AuditTrail from '../components/AuditTrail.vue'
-import { ui } from '../store'
+import { admin, notify, ui } from '../store'
 
+const route = useRoute()
 const router = useRouter()
 const zoom = ref(100)
 const note = ref('')
-const details = [
-  ['Nama Masjid', 'Masjid Agung Surakarta'],
-  ['Kota', 'Surakarta'],
-  ['Alamat', 'Jl. Masjid Agung No. 1, Kauman'],
-  ['Nomor Registrasi DMI', 'DMI-3372-0198'],
-  ['Nama Ketua Takmir', 'H. Ahmad Fauzi'],
-  ['Email Ketua Takmir', 'ahmad.fauzi@masjidagung.id'],
-]
+const row = computed(() => admin.kyc.find((r) => r.id === route.params.id))
+const decided = computed(() => (row.value && row.value.status !== 'Menunggu' ? row.value : null))
+const details = computed(() =>
+  row.value
+    ? [
+        ['Nama Masjid', row.value.name],
+        ['Kota', row.value.city],
+        ['Alamat', row.value.address],
+        ['Nomor Registrasi DMI', row.value.dmi],
+        ['Nama Ketua Takmir', row.value.chair],
+        ['Email Ketua Takmir', row.value.email],
+      ]
+    : [],
+)
+// pindah ke pengajuan lain: kosongkan catatan dan zoom
+watch(
+  () => route.params.id,
+  () => {
+    note.value = ''
+    zoom.value = 100
+  },
+)
 const openReject = () => {
+  if (!row.value) return
   ui.reason = note.value
-  ui.dialog = { type: 'reject-kyc' }
+  ui.dialog = { type: 'reject-kyc', data: { id: row.value.id } }
 }
+const openApprove = () => {
+  if (!row.value) return
+  ui.dialog = { type: 'approve-kyc', data: { id: row.value.id, name: row.value.name } }
+}
+const download = () =>
+  notify(
+    'Ini pratinjau contoh. Dokumen asli akan diunduh dari server setelah terhubung ke backend.',
+  )
+// lanjut ke pengajuan "Menunggu" berikutnya; bila sudah habis kembali ke daftar
 const next = () => {
-  ui.decided = null
-  router.push('/admin/kyc')
+  const target = admin.kyc.find((r) => r.status === 'Menunggu' && r.id !== row.value?.id)
+  if (target) router.push('/admin/kyc/' + target.id)
+  else {
+    notify('Antrean KYC sudah kosong.', 'Selesai')
+    router.push('/admin/kyc')
+  }
 }
 </script>
 <template>
   <PageTitle
     title="Tinjau Dokumen KYC"
-    description="KYC-2401 · Diajukan 18 Juni 2025"
+    :description="row ? `${row.id} · Diajukan ${row.date}` : 'Pengajuan tidak ditemukan'"
     back
     @back="router.push('/admin/kyc')"
   >
     <template #action>
-      <UiBadge v-if="ui.decided" :tone="ui.decided.type === 'approved' ? 'green' : 'red'">{{
-        ui.decided.type === 'approved' ? 'Disetujui' : 'Ditolak'
+      <UiBadge v-if="decided" :tone="decided.status === 'Disetujui' ? 'green' : 'red'">{{
+        decided.status
       }}</UiBadge>
-      <UiBadge v-else tone="orange">Menunggu keputusan</UiBadge>
+      <UiBadge v-else-if="row" tone="orange">Menunggu keputusan</UiBadge>
     </template>
   </PageTitle>
-  <div class="kyc-detail">
+  <UiCard v-if="!row">
+    <p>Pengajuan KYC dengan ID ini tidak ada di daftar.</p>
+    <UiButton @click="router.push('/admin/kyc')">Kembali ke daftar KYC</UiButton>
+  </UiCard>
+  <div v-else class="kyc-detail">
     <UiCard class="document-card">
       <SectionHead title="Pratinjau Dokumen PDF" subtitle="SK_Takmir_Masjid.pdf · 2,4 MB">
         <template #action>
@@ -67,7 +100,7 @@ const next = () => {
             <button aria-label="Perbesar" @click="zoom = Math.min(130, zoom + 10)">
               <ZoomIn :size="16" />
             </button>
-            <button aria-label="Unduh dokumen"><Download :size="16" /></button>
+            <button aria-label="Unduh dokumen" @click="download"><Download :size="16" /></button>
           </div>
         </template>
       </SectionHead>
@@ -76,8 +109,8 @@ const next = () => {
           <div class="doc-letterhead">
             <div class="doc-seal"><Mosque :size="24" /></div>
             <div>
-              <strong>DEWAN KEMAKMURAN MASJID</strong><span>MASJID AGUNG SURAKARTA</span
-              ><small>Jl. Masjid Agung No. 1, Surakarta</small>
+              <strong>DEWAN KEMAKMURAN MASJID</strong><span>{{ row.name.toUpperCase() }}</span
+              ><small>{{ row.address }}, {{ row.city }}</small>
             </div>
           </div>
           <div class="doc-rule" />
@@ -91,9 +124,9 @@ const next = () => {
             />
           </div>
           <div class="signature">
-            <span>Surakarta, 12 Juni 2025</span>
+            <span>{{ row.city }}, 12 Juni 2025</span>
             <div />
-            <strong>H. Ahmad Fauzi</strong>
+            <strong>{{ row.chair }}</strong>
           </div>
         </div>
       </div>
@@ -110,9 +143,10 @@ const next = () => {
             <span>Titik peta</span><a><MapPin :size="14" /> -7.5755, 110.8268</a>
           </div>
           <div>
-            <span>ID Referensi QRIS Masjid</span><strong class="mono">QRIS-MAS-3372-0198</strong>
+            <span>ID Referensi QRIS Masjid</span
+            ><strong class="mono">{{ row.dmi.replace('DMI-', 'QRIS-MAS-') }}</strong>
           </div>
-          <div class="mini-map" role="img" aria-label="Peta lokasi Masjid Agung Surakarta">
+          <div class="mini-map" role="img" :aria-label="`Peta lokasi ${row.name}`">
             <svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true">
               <path d="M0 60 L90 50 L140 70 L220 30 L300 45" />
               <path d="M60 0 L80 90" />
@@ -128,44 +162,44 @@ const next = () => {
           v-model="note"
           class="input textarea verification-note"
           placeholder="Tulis Catatan Verifikasi / Alasan Penolakan..."
-          :disabled="!!ui.decided"
+          :disabled="!!decided"
         />
         <div class="notification-note">
           <Mail :size="16" /> Hasil evaluasi akan dikirim melalui Notifikasi In-App &amp; Email
           Takmir
         </div>
-        <div v-if="ui.decided" class="trail-stack" style="margin-top: 12px">
+        <div v-if="decided" class="trail-stack" style="margin-top: 12px">
           <AuditTrail
-            :title="ui.decided.type === 'approved' ? 'Disetujui' : 'Ditolak'"
+            :title="decided.status"
             actor="Fajar Ramadhan (Peninjau)"
-            :time="ui.decided.time"
+            :time="decided.decidedAt ?? ''"
             :text="
-              ui.decided.type === 'approved'
+              decided.status === 'Disetujui'
                 ? 'Pengajuan KYC disetujui'
-                : `Alasan: ${ui.decided.reason || '-'}`
+                : `Alasan: ${decided.note || '-'}`
             "
           />
         </div>
       </UiCard>
     </div>
   </div>
-  <div class="sticky-actions">
+  <div v-if="row" class="sticky-actions">
     <div>
       <ShieldCheck :size="18" /><span>{{
-        ui.decided
+        decided
           ? 'Keputusan sudah tercatat.'
           : 'Pastikan dokumen dan data masjid telah sesuai sebelum mengambil keputusan.'
       }}</span>
     </div>
     <div>
-      <UiButton v-if="ui.decided" @click="next"
+      <UiButton v-if="decided" @click="next"
         ><template #icon><ArrowRight :size="17" /></template>Lanjut ke antrean berikutnya</UiButton
       >
       <template v-else>
         <UiButton variant="danger" @click="openReject"
           ><template #icon><X :size="17" /></template>Tolak Pengajuan</UiButton
         >
-        <UiButton @click="ui.dialog = { type: 'approve-kyc' }"
+        <UiButton @click="openApprove"
           ><template #icon><Check :size="17" /></template>Setujui &amp; Verifikasi Masjid</UiButton
         >
       </template>

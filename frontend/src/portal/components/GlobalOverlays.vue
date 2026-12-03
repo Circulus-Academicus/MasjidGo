@@ -17,7 +17,16 @@ import UiBadge from './UiBadge.vue'
 import UiField from './UiField.vue'
 import UiInput from './UiInput.vue'
 import AuditTrail from './AuditTrail.vue'
-import { ui, closeDialog, complete, nowLabel } from '../store'
+import {
+  ui,
+  closeDialog,
+  complete,
+  decideKyc,
+  freezeMosque,
+  moderateLecture,
+  replayWebhook,
+  restoreMosque,
+} from '../store'
 
 const d = computed(() => ui.dialog?.type)
 const dd = computed(() => ui.dialog?.data)
@@ -27,23 +36,24 @@ const copied = ref(false)
 // toast hilang otomatis
 let timer: ReturnType<typeof setTimeout>
 watch(
-  () => ui.toast,
-  (v) => {
+  () => ui.toastSeq,
+  () => {
     clearTimeout(timer)
-    if (v) timer = setTimeout(() => (ui.toast = ''), 4000)
+    if (ui.toast) timer = setTimeout(() => (ui.toast = ''), 4000)
   },
 )
 
 const payload = computed(() =>
   JSON.stringify(
     {
-      id: 'evt_250618_92184',
+      id: `evt_${dr.value?.data?.id ?? ''}`,
+      provider: dr.value?.data?.provider,
       type: dr.value?.data?.event,
       data: {
         transaction_id: 'TRX-250618-92184',
         amount: 2500000,
         currency: 'IDR',
-        status: 'failed',
+        status: dr.value?.data?.status === 'Gagal' ? 'failed' : 'succeeded',
       },
     },
     null,
@@ -57,18 +67,38 @@ const copyPayload = () => {
 }
 const closeDrawer = () => (ui.drawer = null)
 const act = computed(() => String(dd.value?.action ?? ''))
+const VERB: Record<string, string> = {
+  Tandai: 'menandai',
+  Hapus: 'menghapus',
+  Pulihkan: 'memulihkan',
+}
+const verb = computed(() => VERB[act.value] ?? act.value.toLowerCase())
 
 const reject = () => {
-  ui.decided = { type: 'rejected', time: nowLabel(), reason: ui.reason.trim() }
+  if (dd.value?.id) decideKyc(dd.value.id, 'rejected', ui.reason.trim())
   complete('Pengajuan ditolak dan alasan tercatat.')
 }
 const approve = () => {
-  ui.decided = { type: 'approved', time: nowLabel() }
+  if (dd.value?.id) decideKyc(dd.value.id, 'approved')
   complete('KYC disetujui dan tercatat di audit log.')
 }
 const replay = () => {
+  if (dd.value?.id) replayWebhook(dd.value.id)
   ui.drawer = null
   complete('Webhook berhasil dikirim ulang.')
+}
+const moderate = () => {
+  if (dd.value?.id)
+    moderateLecture(dd.value.id, act.value as 'Tandai' | 'Hapus' | 'Pulihkan', ui.reason.trim())
+  complete(`Kajian berhasil ${act.value.toLowerCase()}.`)
+}
+const freeze = () => {
+  if (dd.value?.id) freezeMosque(dd.value.id)
+  complete('Masjid berhasil dibekukan.')
+}
+const unfreeze = () => {
+  if (dd.value?.id) restoreMosque(dd.value.id)
+  complete('Masjid berhasil dipulihkan.')
 }
 </script>
 
@@ -148,7 +178,7 @@ const replay = () => {
   <ModalDialog
     :open="d === 'approve-kyc'"
     title="Setujui Pengajuan KYC?"
-    description="Masjid Agung Surakarta akan mendapatkan status Terverifikasi dan akses penuh secara gratis."
+    :description="`${dd?.name ?? 'Masjid ini'} akan mendapatkan status Terverifikasi dan akses penuh secara gratis.`"
     @close="closeDialog"
   >
     <template #footer>
@@ -182,7 +212,7 @@ const replay = () => {
   <ModalDialog
     :open="d === 'moderation'"
     :title="`${act} Kajian?`"
-    :description="`Anda akan ${act.toLowerCase()} “${dd?.title ?? ''}”.`"
+    :description="`Anda akan ${verb} kajian “${dd?.title ?? ''}”.`"
     :danger="act === 'Hapus'"
     @close="closeDialog"
   >
@@ -199,7 +229,7 @@ const replay = () => {
       <UiButton
         :variant="act === 'Hapus' ? 'danger' : 'primary'"
         :disabled="!ui.reason.trim()"
-        @click="complete(`Kajian berhasil ${act.toLowerCase()}.`)"
+        @click="moderate"
         >{{ act }}</UiButton
       >
     </template>
@@ -222,11 +252,23 @@ const replay = () => {
     </UiField>
     <template #footer>
       <UiButton variant="secondary" @click="closeDialog">Batal</UiButton>
-      <UiButton
-        variant="danger"
-        :disabled="ui.confirmName !== dd?.name"
-        @click="complete('Masjid berhasil dibekukan.')"
+      <UiButton variant="danger" :disabled="ui.confirmName !== dd?.name" @click="freeze"
         >Konfirmasi Pembekuan</UiButton
+      >
+    </template>
+  </ModalDialog>
+
+  <!-- Pulihkan masjid -->
+  <ModalDialog
+    :open="d === 'unfreeze'"
+    title="Pulihkan Akun Masjid?"
+    :description="`${dd?.name ?? 'Masjid ini'} akan kembali muncul di aplikasi Jamaah dan donasi QRIS diaktifkan lagi.`"
+    @close="closeDialog"
+  >
+    <template #footer>
+      <UiButton variant="secondary" @click="closeDialog">Batal</UiButton>
+      <UiButton @click="unfreeze"
+        ><template #icon><RotateCcw :size="16" /></template>Ya, Pulihkan</UiButton
       >
     </template>
   </ModalDialog>
@@ -235,7 +277,8 @@ const replay = () => {
   <div v-if="ui.toast" class="toast" role="status" aria-live="polite">
     <CheckCircle2 :size="20" />
     <div>
-      <strong>Berhasil</strong><span>{{ ui.toast }}</span>
+      <strong>{{ ui.toastTitle }}</strong
+      ><span>{{ ui.toast }}</span>
     </div>
     <button aria-label="Tutup notifikasi" @click="ui.toast = ''"><X :size="16" /></button>
   </div>

@@ -2130,3 +2130,105 @@ td.table-action {
 .profile-link + .profile-logout {
   margin-top: 8px;
 }
+
+/* ---- Tambahan: paginasi, baris kosong, tombol topbar, menu notifikasi ---- */
+.pagination .page-indicator {
+  align-self: center;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pagination .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+tbody tr.empty-row td {
+  text-align: center;
+  padding: 36px 12px;
+  color: var(--muted);
+}
+.topbar-action {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--emerald);
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.topbar-action:hover {
+  background: var(--emerald-soft);
+}
+.topbar-action.danger {
+  color: var(--danger);
+}
+.topbar-action.danger:hover {
+  background: #fff0ef;
+}
+.bell-wrap {
+  position: relative;
+}
+.notif-menu {
+  position: absolute;
+  right: 0;
+  top: 46px;
+  width: 320px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px #233a2b26;
+  padding: 10px;
+  z-index: 40;
+}
+.notif-menu h3 {
+  font-size: 13px;
+  padding: 6px 8px 8px;
+}
+.notif-menu > button {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.notif-menu > button:hover {
+  background: var(--emerald-soft);
+}
+.notif-menu > button b {
+  min-width: 24px;
+  height: 22px;
+  border-radius: 11px;
+  background: #f9e4bd;
+  color: #8a5119;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.notif-menu > button b.red {
+  background: #fde3e1;
+  color: var(--danger);
+}
+.notif-menu .notif-empty {
+  padding: 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.topbar .avatar strong,
+.topbar .avatar span {
+  white-space: nowrap;
+}
+@media (max-width: 1400px) {
+  .state-switch .state-label {
+    display: none;
+  }
+}

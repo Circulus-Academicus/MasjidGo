@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { LockKeyhole, Mosque, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import PageTitle from '../components/PageTitle.vue'
 import UiCard from '../components/UiCard.vue'
@@ -10,18 +11,28 @@ import UiButton from '../components/UiButton.vue'
 import SearchBox from '../components/SearchBox.vue'
 import DataTable from '../components/DataTable.vue'
 import TablePagination from '../components/TablePagination.vue'
-import { mosqueRows } from '../data'
-import { ui } from '../store'
+import { usePagination } from '../lists'
+import { admin, ui } from '../store'
 
-const search = ref('')
-const status = ref('Semua')
-const filtered = computed(() =>
-  mosqueRows.filter(
-    (r) =>
-      r.name.toLowerCase().includes(search.value.toLowerCase()) &&
-      (status.value === 'Semua' || r.status === status.value),
-  ),
+const route = useRoute()
+// Pencarian dari kotak cari di topbar dibawa lewat ?q=
+const search = ref(String(route.query.q ?? ''))
+watch(
+  () => route.query.q,
+  (q) => (search.value = String(q ?? '')),
 )
+const status = ref('Semua')
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase()
+
+  return admin.mosques.filter(
+    (r) =>
+      (r.name + r.admin + r.city).toLowerCase().includes(q) &&
+      (status.value === 'Semua' || r.status === status.value),
+  )
+})
+const pager = usePagination(() => filtered.value)
+watch([search, status], pager.reset)
 const columns = [
   { key: 'name', label: 'Nama' },
   { key: 'city', label: 'Kota' },
@@ -30,12 +41,13 @@ const columns = [
   { key: 'action', label: 'Aksi' },
 ]
 const tone = (s: string) => (s === 'Terverifikasi' ? 'green' : s === 'Dibekukan' ? 'red' : 'orange')
-const stats = [
-  ['Total Masjid', '1.284'],
-  ['Terverifikasi', '1.192'],
-  ['Menunggu', '76'],
-  ['Dibekukan', '16'],
-]
+const countOf = (s: string) => admin.mosques.filter((r) => r.status === s).length
+const stats = computed(() => [
+  ['Total Masjid', String(admin.mosques.length)],
+  ['Terverifikasi', String(countOf('Terverifikasi'))],
+  ['Menunggu', String(countOf('Menunggu'))],
+  ['Dibekukan', String(countOf('Dibekukan'))],
+])
 </script>
 <template>
   <PageTitle
@@ -61,7 +73,7 @@ const stats = [
         >
       </UiField>
     </div>
-    <DataTable :columns="columns" :rows="filtered">
+    <DataTable :columns="columns" :rows="pager.rows.value">
       <template #cell-name="{ row }"
         ><span class="mosque-name"
           ><i><Mosque :size="16" /></i><strong>{{ row.name }}</strong></span
@@ -71,7 +83,11 @@ const stats = [
         ><UiBadge :tone="tone(row.status)">{{ row.status }}</UiBadge></template
       >
       <template #cell-action="{ row }">
-        <UiButton v-if="row.status === 'Dibekukan'" variant="secondary" class="small"
+        <UiButton
+          v-if="row.status === 'Dibekukan'"
+          variant="secondary"
+          class="small"
+          @click="ui.dialog = { type: 'unfreeze', data: row }"
           ><template #icon><RotateCcw :size="13" /></template>Pulihkan</UiButton
         >
         <UiButton
@@ -83,6 +99,14 @@ const stats = [
         >
       </template>
     </DataTable>
-    <TablePagination :count="filtered.length" />
+    <TablePagination
+      :page="pager.page.value"
+      :page-count="pager.pageCount.value"
+      :total="pager.total.value"
+      :from="pager.from.value"
+      :to="pager.to.value"
+      @prev="pager.prev"
+      @next="pager.next"
+    />
   </UiCard>
 </template>
