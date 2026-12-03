@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { RotateCcw, Settings2, SlidersHorizontal } from '@lucide/vue'
 import PageTitle from '../components/PageTitle.vue'
 import UiCard from '../components/UiCard.vue'
@@ -9,9 +10,25 @@ import UiButton from '../components/UiButton.vue'
 import SearchBox from '../components/SearchBox.vue'
 import DataTable from '../components/DataTable.vue'
 import TablePagination from '../components/TablePagination.vue'
-import { webhookRows, type WebhookRow } from '../data'
-import { ui } from '../store'
+import type { WebhookRow } from '../data'
+import { usePagination } from '../lists'
+import { admin, ui } from '../store'
 
+const search = ref('')
+const provider = ref('Semua penyedia')
+const status = ref('Semua status')
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase()
+
+  return admin.webhooks.filter(
+    (r) =>
+      (r.id + r.event).toLowerCase().includes(q) &&
+      (provider.value === 'Semua penyedia' || r.provider === provider.value) &&
+      (status.value === 'Semua status' || r.status === status.value),
+  )
+})
+const pager = usePagination(() => filtered.value)
+watch([search, provider, status], pager.reset)
 const columns = [
   { key: 'time', label: 'Waktu' },
   { key: 'provider', label: 'Penyedia' },
@@ -30,10 +47,10 @@ const open = (row: WebhookRow) => (ui.drawer = { type: 'webhook', data: row })
   />
   <UiCard>
     <div class="filter-bar">
-      <SearchBox placeholder="Cari ID atau event..." />
+      <SearchBox v-model="search" placeholder="Cari ID atau event..." />
       <UiField label="Penyedia"
         ><template #icon><Settings2 :size="13" /></template
-        ><UiSelect
+        ><UiSelect v-model="provider"
           ><option>Semua penyedia</option>
           <option>Midtrans</option>
           <option>Xendit</option></UiSelect
@@ -41,14 +58,14 @@ const open = (row: WebhookRow) => (ui.drawer = { type: 'webhook', data: row })
       >
       <UiField label="Status"
         ><template #icon><SlidersHorizontal :size="13" /></template
-        ><UiSelect
+        ><UiSelect v-model="status"
           ><option>Semua status</option>
           <option>Gagal</option>
           <option>Diterima</option></UiSelect
         ></UiField
       >
     </div>
-    <DataTable :columns="columns" :rows="webhookRows">
+    <DataTable :columns="columns" :rows="pager.rows.value">
       <template #cell-provider="{ row }"
         ><span class="provider"
           ><i>{{ row.provider[0] }}</i
@@ -78,6 +95,14 @@ const open = (row: WebhookRow) => (ui.drawer = { type: 'webhook', data: row })
         </div>
       </template>
     </DataTable>
-    <TablePagination />
+    <TablePagination
+      :page="pager.page.value"
+      :page-count="pager.pageCount.value"
+      :total="pager.total.value"
+      :from="pager.from.value"
+      :to="pager.to.value"
+      @prev="pager.prev"
+      @next="pager.next"
+    />
   </UiCard>
 </template>
