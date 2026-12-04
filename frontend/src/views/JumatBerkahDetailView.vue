@@ -125,7 +125,7 @@ function handleOpenMaps() {
       </template>
 
       <template v-if="item">
-        <div class="space-y-5">
+        <div class="space-y-4 lg:space-y-5">
           <KajianDetailHeader
             eyebrow="Tiket Jumat Berkah"
             title="Detail Jumat Berkah"
@@ -134,8 +134,9 @@ function handleOpenMaps() {
             @share="handleShare"
           />
 
-          <div class="grid gap-5 lg:grid-cols-3 lg:items-start">
-            <div class="space-y-5 lg:col-span-2">
+          <div class="grid min-w-0 gap-4 lg:grid-cols-3 lg:items-start lg:gap-5">
+            <!-- Kolom Utama -->
+            <div class="min-w-0 space-y-4 lg:col-span-2 lg:space-y-5">
               <KajianDetailHero
                 :image="item.image"
                 category="Jumat Berkah"
@@ -161,7 +162,8 @@ function handleOpenMaps() {
               <KajianDetailDescription :description="item.description" heading="Tentang kegiatan" />
             </div>
 
-            <aside class="space-y-4 lg:sticky lg:top-20">
+            <!-- Sidebar Kuota & Pengambilan Kupon -->
+            <aside class="min-w-0 space-y-4 lg:sticky lg:top-20">
               <KajianDetailQuota
                 :registered="item.claimed"
                 :quota="item.quota"
@@ -170,20 +172,25 @@ function handleOpenMaps() {
                 left-label="kupon"
               />
 
-              <section class="card card-pad">
+              <!-- Kartu Pengambilan Kupon: Ringkas di mobile, lengkap di desktop -->
+              <section class="card p-4 sm:p-5">
                 <div class="flex items-center justify-between gap-2">
-                  <p class="text-sm font-bold text-text">Pengambilan kupon</p>
-                  <span class="badge badge-primary">Gratis</span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-text">Pengambilan kupon</p>
+                    <p class="text-xs text-text-muted lg:hidden">Gratis • E-kupon QR otomatis</p>
+                  </div>
+                  <span class="badge badge-primary shrink-0">Gratis</span>
                 </div>
 
-                <p class="mt-2 text-xs leading-relaxed text-text-secondary">
+                <!-- Deskripsi panjang hanya tampil di desktop -->
+                <p class="mt-2 hidden text-xs leading-relaxed text-text-secondary lg:block">
                   Kupon digital tersimpan di Profil › Tiket saya. Tunjukkan kode QR kepada panitia saat
                   pengambilan.
                 </p>
 
                 <button
                   type="button"
-                  class="btn btn-primary btn-lg mt-4 w-full"
+                  class="btn btn-primary btn-md mt-3.5 w-full lg:btn-lg lg:mt-4"
                   :disabled="ctaState === 'empty' || ctaState === 'ended'"
                   @click="handleCta"
                 >
@@ -191,7 +198,7 @@ function handleOpenMaps() {
                   {{ cta[ctaState].label }}
                 </button>
 
-                <p class="mt-2 text-center text-[11px] text-text-muted">
+                <p class="mt-2 hidden text-center text-[11px] text-text-muted lg:block">
                   Satu kupon untuk satu paket
                 </p>
               </section>

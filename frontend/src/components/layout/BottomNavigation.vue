@@ -9,7 +9,7 @@ const route = useRoute()
 const auth = useAuthStore()
 </script>
 
-<template>
+<template> 
   <nav
     class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md lg:hidden"
     aria-label="Navigasi bawah"
@@ -27,13 +27,15 @@ const auth = useAuthStore()
         <a
           :href="href"
           :aria-current="isNavItemActive(item, route.path) ? 'page' : undefined"
-          class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 transition"
+          class="group flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 transition"
           @click="navigate"
         >
           <span
             class="relative flex h-7 w-9 items-center justify-center rounded-md transition-colors"
             :class="
-              isNavItemActive(item, route.path) ? 'bg-primary-soft text-primary' : 'text-text-muted'
+              isNavItemActive(item, route.path)
+                ? 'bg-primary-soft text-primary'
+                : 'text-text-muted group-hover:text-primary-dark'
             "
           >
             <AppIcon
@@ -46,7 +48,7 @@ const auth = useAuthStore()
               <AppIcon
                 name="lock"
                 :size="10"
-                class="absolute -top-0.5 -right-0.5 rounded-full bg-surface text-text-muted"
+                class="absolute -top-0.5 -right-0.5 rounded-full bg-surface text-text-muted transition-colors group-hover:text-primary-dark"
                 aria-hidden="true"
               />
               <span class="sr-only">(perlu masuk)</span>
@@ -54,11 +56,11 @@ const auth = useAuthStore()
           </span>
 
           <span
-            class="w-full truncate text-center text-[10px] leading-none"
+            class="w-full truncate text-center text-[10px] leading-none transition-colors"
             :class="
               isNavItemActive(item, route.path)
                 ? 'font-semibold text-primary'
-                : 'font-medium text-text-muted'
+                : 'font-medium text-text-muted group-hover:text-primary-dark'
             "
           >
             {{ item.shortLabel ?? item.label }}
