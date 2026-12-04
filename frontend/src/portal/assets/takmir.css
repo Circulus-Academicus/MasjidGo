@@ -1463,21 +1463,32 @@ main {
   position: relative;
   width: min(340px, 100%);
   min-height: 300px;
-  padding: 32px 24px;
+  padding: 24px 20px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  background: transparent;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(10, 20, 16, 0.55);
   color: white;
-  pointer-events: none;
+}
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
 }
 .scan-frame > i {
   position: absolute;
   width: 65px;
   height: 65px;
   border-color: white;
+  z-index: 2;
+  pointer-events: none;
 }
 .scan-frame > i:nth-child(1) {
   left: 0;
@@ -1508,15 +1519,77 @@ main {
   border-radius: 0 0 0 16px;
 }
 .scan-frame > div {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
   max-width: 100%;
+  width: 100%;
+  min-height: 252px;
+}
+.scan-frame-body.is-live {
+  justify-content: space-between;
+}
+.scan-frame-body.is-live .scan-event {
+  background: rgba(10, 20, 16, 0.68);
+  backdrop-filter: blur(6px);
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+.scan-live-hint {
+  background: rgba(10, 20, 16, 0.68);
+  backdrop-filter: blur(6px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.9);
+}
+.scan-cam-error {
+  color: #fecaca;
+  line-height: 1.45;
+  max-width: 260px;
+}
+.scan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.scan-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.scan-ctrl-btn:hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.scan-ctrl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.scan-ctrl-btn.primary {
+  background: var(--primary, #1b6b4a);
+  border-color: transparent;
+}
+.scan-ctrl-btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 .scan-form {
   display: flex;
