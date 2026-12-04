@@ -22,17 +22,17 @@ func NewDonationRepository(pool *pgxpool.Pool) *DonationRepository {
 // Campaigns
 func (r *DonationRepository) CreateCampaign(ctx context.Context, camp *domain.DonationCampaign) error {
 	query := `
-		INSERT INTO donation_campaigns (id, mosque_id, title, target_amount, collected_amount, status)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO donation_campaigns (id, mosque_id, title, target_amount, collected_amount, status, cover_image_url)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 	`
 	_, err := r.pool.Exec(ctx, query,
-		camp.ID, camp.MosqueID, camp.Title, camp.TargetAmount, camp.CollectedAmount, camp.Status)
+		camp.ID, camp.MosqueID, camp.Title, camp.TargetAmount, camp.CollectedAmount, camp.Status, camp.CoverImageURL)
 	return err
 }
 
 func (r *DonationRepository) GetCampaignByID(ctx context.Context, id uuid.UUID) (*domain.DonationCampaign, error) {
 	query := `
-		SELECT dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status,
+		SELECT dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status, dc.cover_image_url,
 		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
 		FROM donation_campaigns dc
 		JOIN mosques m ON m.id = dc.mosque_id
@@ -41,7 +41,7 @@ func (r *DonationRepository) GetCampaignByID(ctx context.Context, id uuid.UUID) 
 	var dc domain.DonationCampaign
 	var m domain.Mosque
 	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status,
+		&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status, &dc.CoverImageURL,
 		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -55,7 +55,7 @@ func (r *DonationRepository) GetCampaignByID(ctx context.Context, id uuid.UUID) 
 
 func (r *DonationRepository) ListCampaigns(ctx context.Context, mosqueID uuid.UUID) ([]domain.DonationCampaign, error) {
 	query := `
-		SELECT id, mosque_id, title, target_amount, collected_amount, status
+		SELECT id, mosque_id, title, target_amount, collected_amount, status, cover_image_url
 		FROM donation_campaigns
 		WHERE mosque_id = $1
 		ORDER BY status ASC, id DESC
@@ -69,7 +69,7 @@ func (r *DonationRepository) ListCampaigns(ctx context.Context, mosqueID uuid.UU
 	var list []domain.DonationCampaign
 	for rows.Next() {
 		var dc domain.DonationCampaign
-		if err := rows.Scan(&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status); err != nil {
+		if err := rows.Scan(&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status, &dc.CoverImageURL); err != nil {
 			return nil, err
 		}
 		list = append(list, dc)
@@ -92,7 +92,7 @@ func (r *DonationRepository) ListPublicCampaigns(ctx context.Context, limit, off
 		limit = 20
 	}
 	query := `
-		SELECT dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status,
+		SELECT dc.id, dc.mosque_id, dc.title, dc.target_amount, dc.collected_amount, dc.status, dc.cover_image_url,
 		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
 		FROM donation_campaigns dc
 		JOIN mosques m ON m.id = dc.mosque_id
@@ -111,7 +111,7 @@ func (r *DonationRepository) ListPublicCampaigns(ctx context.Context, limit, off
 		var dc domain.DonationCampaign
 		var m domain.Mosque
 		if err := rows.Scan(
-			&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status,
+			&dc.ID, &dc.MosqueID, &dc.Title, &dc.TargetAmount, &dc.CollectedAmount, &dc.Status, &dc.CoverImageURL,
 			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -124,10 +124,10 @@ func (r *DonationRepository) ListPublicCampaigns(ctx context.Context, limit, off
 func (r *DonationRepository) UpdateCampaign(ctx context.Context, camp *domain.DonationCampaign) error {
 	query := `
 		UPDATE donation_campaigns
-		SET title = $1, target_amount = $2, status = $3
-		WHERE id = $4
+		SET title = $1, target_amount = $2, status = $3, cover_image_url = $4
+		WHERE id = $5
 	`
-	_, err := r.pool.Exec(ctx, query, camp.Title, camp.TargetAmount, camp.Status, camp.ID)
+	_, err := r.pool.Exec(ctx, query, camp.Title, camp.TargetAmount, camp.Status, camp.CoverImageURL, camp.ID)
 	return err
 }
 

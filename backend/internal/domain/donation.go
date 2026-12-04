@@ -39,6 +39,7 @@ type DonationCampaign struct {
 	TargetAmount    int64                  `json:"target_amount"`
 	CollectedAmount int64                  `json:"collected_amount"`
 	Status          DonationCampaignStatus `json:"status"`
+	CoverImageURL   *string                `json:"cover_image_url,omitempty"`
 	Mosque          *Mosque                `json:"mosque,omitempty"`
 }
 

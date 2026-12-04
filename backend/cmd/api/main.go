@@ -102,7 +102,7 @@ func main() {
 	scannerHandler := handler.NewScannerHandler(scannerUc)
 	ledgerHandler := handler.NewLedgerHandler(ledgerUc)
 	notifHandler := handler.NewNotificationHandler(notifUc)
-	donationHandler := handler.NewDonationHandler(donationUc, donationRepo, mosqueRepo)
+	donationHandler := handler.NewDonationHandlerWithStorage(donationUc, donationRepo, mosqueRepo, store)
 	adminHandler := handler.NewAdminHandler(adminUc, store)
 	prayerHandler := handler.NewPrayerHandler(mosqueRepo, eventRepo)
 
@@ -269,6 +269,7 @@ func main() {
 	// Donation Campaigns (Takmir)
 	mosques.Post("/:id/donation-campaigns", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.CreateCampaign)
 	mosques.Patch("/:id/donation-campaigns/:cid", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.UpdateCampaign)
+	mosques.Post("/:id/donation-campaigns/:cid/cover", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.UploadCampaignCover)
 	mosques.Get("/:id/donations", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), donationHandler.ListMosqueDonations)
 
 	// ==================== WEBHOOKS ====================
