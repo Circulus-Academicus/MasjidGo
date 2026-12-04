@@ -10,6 +10,7 @@ import { useToast } from '@/composables/useToast'
 import {
   createDonation,
   fetchDonationStatus,
+  simulateDonation,
   type DonationCheckout,
 } from '@/services/donationService'
 import type { EntityId } from '@/types/jamaah'
@@ -43,6 +44,7 @@ const customAmount = ref<number | string>('')
 const captchaToken = ref('')
 const captchaRef = ref<InstanceType<typeof RecaptchaField> | null>(null)
 const isSubmitting = ref(false)
+const isSimulating = ref(false)
 const errorMessage = ref('')
 const checkout = ref<DonationCheckout | null>(null)
 
@@ -96,6 +98,7 @@ watch(
     captchaToken.value = ''
     captchaRef.value?.reset()
     isSubmitting.value = false
+    isSimulating.value = false
     errorMessage.value = ''
     checkout.value = null
   },
@@ -201,6 +204,50 @@ async function confirmPayment() {
 
   show('Pembayaran belum dikonfirmasi. Silakan tunggu beberapa saat.', 'warning')
 }
+
+async function simulatePayment() {
+  if (!checkout.value || isSimulating.value) return
+
+  isSimulating.value = true
+  const donationId = checkout.value.donationId
+  const result = await simulateDonation(donationId)
+
+  if (!result.ok) {
+    isSimulating.value = false
+    show(result.message, 'warning')
+    return
+  }
+
+  for (let attempt = 0; attempt < 15; attempt++) {
+    if (!props.open || step.value !== 'qris') {
+      isSimulating.value = false
+      return
+    }
+
+    const statusRes = await fetchDonationStatus(donationId)
+    if (statusRes.ok) {
+      if (statusRes.data.status === 'paid') {
+        isSimulating.value = false
+        showPaymentSuccess()
+        return
+      }
+      if (
+        statusRes.data.status === 'failed' ||
+        statusRes.data.status === 'expired'
+      ) {
+        isSimulating.value = false
+        stopPolling()
+        show('Pembayaran gagal atau QRIS telah kedaluwarsa.', 'warning')
+        return
+      }
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1000))
+  }
+
+  isSimulating.value = false
+  show('Simulasi dikirim. Menunggu konfirmasi pembayaran…', 'info')
+}
 </script>
 
 <template>
@@ -305,6 +352,7 @@ async function confirmPayment() {
           <button
             type="button"
             class="btn btn-primary btn-lg flex-1"
+            :disabled="isSimulating"
             @click="confirmPayment"
           >
             Saya sudah membayar
@@ -312,11 +360,25 @@ async function confirmPayment() {
           <button
             type="button"
             class="btn btn-ghost btn-lg flex-1"
+            :disabled="isSimulating"
             @click="backToForm"
           >
             Ubah nominal
           </button>
         </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary btn-md mt-2 w-full"
+          :disabled="isSimulating"
+          @click="simulatePayment"
+        >
+          {{
+            isSimulating
+              ? 'Mensimulasikan pembayaran…'
+              : 'Simulasikan Pembayaran (Test Mode)'
+          }}
+        </button>
       </template>
 
       <p class="mt-3 text-center text-[11px] text-text-muted">

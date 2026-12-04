@@ -78,6 +78,21 @@ func (h *DonationHandler) GetDonation(c *fiber.Ctx) error {
 	return response.OK(c, donation)
 }
 
+func (h *DonationHandler) SimulateDonation(c *fiber.Ctx) error {
+	idStr := c.Params("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID donasi tidak valid")
+	}
+
+	donation, err := h.donationUc.SimulateDonation(c.Context(), id)
+	if err != nil {
+		return err
+	}
+
+	return response.OK(c, donation)
+}
+
 func (h *DonationHandler) GetDonationByIdempotencyKey(c *fiber.Ctx) error {
 	key := c.Params("idempotency_key")
 	if key == "" {

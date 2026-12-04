@@ -110,6 +110,9 @@ func (u *DonationUsecase) CreateDonation(ctx context.Context, userID *uuid.UUID,
 			return nil, domain.NewAppError(502, "PAYMENT_GATEWAY_ERROR", "Gagal membuat kode QRIS melalui Xendit", err.Error())
 		}
 		qrString = qrResp.QRString
+		if qrResp.ID != "" {
+			gatewayRef = qrResp.ID
+		}
 	} else {
 		qrString = fmt.Sprintf("qris://xendit.co/qr/%s", donationID)
 	}
@@ -290,6 +293,12 @@ func ExtractGatewayRef(payload map[string]interface{}) string {
 		if ref, ok := data["external_id"].(string); ok && ref != "" {
 			return ref
 		}
+		if ref, ok := data["qr_id"].(string); ok && ref != "" {
+			return ref
+		}
+		if ref, ok := data["payment_request_id"].(string); ok && ref != "" {
+			return ref
+		}
 		if ref, ok := data["id"].(string); ok && ref != "" {
 			return ref
 		}
@@ -376,14 +385,9 @@ func (u *DonationUsecase) ProcessWebhookSettlement(ctx context.Context, ev *doma
 		return nil
 	}
 
-	now := time.Now().UTC()
-
-	// Update donation to paid
-	if donation.Status != domain.DonationStatusPaid {
-		if err := u.donationRepo.UpdateDonationPaid(ctx, donation.ID, now); err != nil {
-			_ = u.donationRepo.UpdateWebhookEventStatus(ctx, ev.ID, "failed")
-			return err
-		}
+	if donation.Status == domain.DonationStatusPaid {
+		_ = u.donationRepo.UpdateWebhookEventStatus(ctx, ev.ID, "processed")
+		return nil
 	}
 
 	// Update fee and net if provided
@@ -393,12 +397,42 @@ func (u *DonationUsecase) ProcessWebhookSettlement(ctx context.Context, ev *doma
 		feeAmount = int64(fee)
 		netAmount = payTx.GrossAmount - feeAmount
 	}
-	_ = u.donationRepo.UpdatePaymentTransaction(ctx, payTx.ID, feeAmount, netAmount)
 
-	// Increment collected_amount on donation campaign
+	if err := u.settleDonation(ctx, donation, payTx, ev.Provider, gatewayRef, feeAmount, netAmount); err != nil {
+		_ = u.donationRepo.UpdateWebhookEventStatus(ctx, ev.ID, "failed")
+		return err
+	}
+
+	_ = u.donationRepo.UpdateWebhookEventStatus(ctx, ev.ID, "processed")
+	return nil
+}
+
+// settleDonation marks a pending donation as paid, updates campaign collected amount,
+// and creates an append-only kas masuk entry in ledger_entries.
+func (u *DonationUsecase) settleDonation(
+	ctx context.Context,
+	donation *domain.Donation,
+	payTx *domain.PaymentTransaction,
+	provider, gatewayRef string,
+	feeAmount, netAmount int64,
+) error {
+	if donation.Status == domain.DonationStatusPaid {
+		return nil
+	}
+
+	now := time.Now().UTC()
+	if err := u.donationRepo.UpdateDonationPaid(ctx, donation.ID, now); err != nil {
+		return err
+	}
+	donation.Status = domain.DonationStatusPaid
+	donation.PaidAt = &now
+
+	if payTx != nil {
+		_ = u.donationRepo.UpdatePaymentTransaction(ctx, payTx.ID, feeAmount, netAmount)
+	}
+
 	_ = u.donationRepo.IncrementCollectedAmount(ctx, donation.CampaignID, donation.Amount)
 
-	// Create kas masuk entry directly in ledger_entries for target mosque
 	systemUserID, err := uuid.Parse(u.cfg.SystemUserID)
 	if err != nil {
 		systemUserID = uuid.MustParse(config.DefaultSystemUserID)
@@ -425,11 +459,74 @@ func (u *DonationUsecase) ProcessWebhookSettlement(ctx context.Context, ev *doma
 			DonationID: &donation.ID,
 			CreatedBy:  systemUserID,
 			EntryDate:  now.Format("2006-01-02"),
-			Note:       fmt.Sprintf("Donasi online via %s (Ref: %s)", ev.Provider, gatewayRef),
+			Note:       fmt.Sprintf("Donasi online via %s (Ref: %s)", provider, gatewayRef),
 		}
 		_ = u.ledgerRepo.CreateEntry(ctx, entry)
 	}
 
-	_ = u.donationRepo.UpdateWebhookEventStatus(ctx, ev.ID, "processed")
 	return nil
+}
+
+// SimulateDonation simulates payment for a pending donation in Xendit Test Mode or mock mode.
+func (u *DonationUsecase) SimulateDonation(ctx context.Context, donationID uuid.UUID) (*domain.Donation, error) {
+	isTestMode := strings.HasPrefix(u.cfg.XenditSecretKey, "xnd_development_") ||
+		strings.ToLower(u.cfg.AppEnv) != "production"
+	if !isTestMode {
+		return nil, domain.NewAppError(403, "SIMULATION_DISABLED", "Simulasi pembayaran hanya aktif pada mode test atau non-production")
+	}
+
+	donation, err := u.donationRepo.GetDonationByID(ctx, donationID)
+	if err != nil {
+		return nil, err
+	}
+
+	if donation.Status == domain.DonationStatusPaid {
+		return donation, nil
+	}
+
+	payTx, _ := u.donationRepo.GetPaymentTransactionByDonationID(ctx, donation.ID)
+	providerRef := ""
+	provider := "xendit"
+	feeAmount := int64(float64(donation.Amount) * 0.007)
+	netAmount := donation.Amount - feeAmount
+	if payTx != nil {
+		providerRef = payTx.GatewayRef
+		if payTx.GatewayProvider != "" {
+			provider = payTx.GatewayProvider
+		}
+		feeAmount = payTx.FeeAmount
+		netAmount = payTx.NetAmount
+	}
+
+	if strings.HasPrefix(providerRef, "qr_") || strings.HasPrefix(providerRef, "pr-") {
+		client := u.xenditClient
+		if client == nil && u.cfg.XenditSecretKey != "" {
+			client = xendit.NewClient(u.cfg.XenditSecretKey)
+		}
+		if client == nil {
+			return nil, domain.NewAppError(500, "PAYMENT_GATEWAY_ERROR", "Xendit secret key belum dikonfigurasi")
+		}
+
+		if strings.HasPrefix(providerRef, "qr_") {
+			if err := client.SimulateQRPayment(ctx, providerRef, donation.Amount); err != nil {
+				return nil, domain.NewAppError(502, "PAYMENT_GATEWAY_ERROR", "Gagal mensimulasikan pembayaran QRIS Xendit", err.Error())
+			}
+		} else {
+			if err := client.SimulatePaymentRequest(ctx, providerRef, donation.Amount); err != nil {
+				return nil, domain.NewAppError(502, "PAYMENT_GATEWAY_ERROR", "Gagal mensimulasikan payment request Xendit", err.Error())
+			}
+		}
+
+		return donation, nil
+	}
+
+	// Mock mode: langsung tandai donasi sebagai paid dan catat pemasukan ke kas masjid
+	if providerRef == "" {
+		providerRef = donation.ID.String()
+	}
+	if err := u.settleDonation(ctx, donation, payTx, provider, providerRef, feeAmount, netAmount); err != nil {
+		return nil, err
+	}
+
+	return donation, nil
 }

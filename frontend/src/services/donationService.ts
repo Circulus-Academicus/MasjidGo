@@ -121,3 +121,12 @@ export async function fetchDonationStatus(
     `/donations/${encodeURIComponent(donationId)}`,
   )
 }
+
+/** Mensimulasikan pembayaran QRIS pada mode test/development. */
+export async function simulateDonation(
+  donationId: string,
+): Promise<ServiceResult<ApiDonation>> {
+  return apiClient.post<ApiDonation>(
+    `/donations/${encodeURIComponent(donationId)}/simulate`,
+  )
+}

@@ -104,3 +104,72 @@ func TestCreateQRCode_ErrorResponse(t *testing.T) {
 		t.Fatal("expected error, got nil")
 	}
 }
+
+func TestSimulateQRPayment_Success(t *testing.T) {
+	expectedSecret := "xnd_development_test"
+	qrID := "qr_123456789"
+	expectedAmount := int64(50000)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("expected POST, got %s", r.Method)
+		}
+		if r.URL.Path != "/qr_codes/"+qrID+"/payments/simulate" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		if r.Header.Get("api-version") != "2022-07-31" {
+			t.Errorf("expected api-version 2022-07-31, got %s", r.Header.Get("api-version"))
+		}
+		expectedAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(expectedSecret+":"))
+		if r.Header.Get("Authorization") != expectedAuth {
+			t.Errorf("expected auth %s, got %s", expectedAuth, r.Header.Get("Authorization"))
+		}
+
+		var body map[string]int64
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("failed to decode body: %v", err)
+		}
+		if body["amount"] != expectedAmount {
+			t.Errorf("expected amount %d, got %d", expectedAmount, body["amount"])
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"qrpy_123","status":"SUCCEEDED"}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(expectedSecret, WithBaseURL(server.URL), WithHTTPClient(server.Client()))
+	if err := client.SimulateQRPayment(context.Background(), qrID, expectedAmount); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestSimulatePaymentRequest_Success(t *testing.T) {
+	expectedSecret := "xnd_development_test"
+	prID := "pr-123456789"
+	expectedAmount := int64(50000)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("expected POST, got %s", r.Method)
+		}
+		if r.URL.Path != "/payment_requests/"+prID+"/simulate" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		expectedAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte(expectedSecret+":"))
+		if r.Header.Get("Authorization") != expectedAuth {
+			t.Errorf("expected auth %s, got %s", expectedAuth, r.Header.Get("Authorization"))
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"pr-123456789","status":"SUCCEEDED"}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(expectedSecret, WithBaseURL(server.URL), WithHTTPClient(server.Client()))
+	if err := client.SimulatePaymentRequest(context.Background(), prID, expectedAmount); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
