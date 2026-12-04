@@ -215,6 +215,7 @@ func main() {
 	// Donation: anonymous requires CAPTCHA (handled in usecase), requires Idempotency-Key
 	api.Post("/donations", jwtManager.OptionalAuth(), middleware.RequireIdempotencyKey(), donationHandler.CreateDonation)
 	api.Get("/donations/:id", jwtManager.Protected(), donationHandler.GetDonation)
+	api.Post("/donations/:id/simulate", jwtManager.OptionalAuth(), donationHandler.SimulateDonation)
 
 	// ==================== SCANNER (TAKMIR & GROUND OPERATORS) ====================
 	scan := api.Group("/scan", jwtManager.Protected())
@@ -272,6 +273,7 @@ func main() {
 
 	// ==================== WEBHOOKS ====================
 	api.Post("/webhooks/payment", donationHandler.HandlePaymentWebhook)
+	api.Post("/webhooks/xendit", donationHandler.HandlePaymentWebhook)
 
 	// ==================== ADMIN PUSAT ====================
 	admin := api.Group("/admin", jwtManager.Protected(), middleware.RequireAdmin())

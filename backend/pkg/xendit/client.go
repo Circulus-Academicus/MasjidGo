@@ -77,40 +77,66 @@ func (c *Client) CreateQRCode(ctx context.Context, referenceID string, amount in
 		Amount:      amount,
 	}
 
-	bodyBytes, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("gagal serialisasi request QR code: %w", err)
+	var qrResp QRCodeResponse
+	if err := c.doPostJSON(ctx, "/qr_codes", "2022-07-31", reqBody, &qrResp); err != nil {
+		return nil, err
 	}
 
-	endpoint := fmt.Sprintf("%s/qr_codes", c.baseURL)
+	return &qrResp, nil
+}
+
+// SimulateQRPayment triggers a simulated QRIS payment in Xendit Test Mode (QR Codes API).
+func (c *Client) SimulateQRPayment(ctx context.Context, qrID string, amount int64) error {
+	path := fmt.Sprintf("/qr_codes/%s/payments/simulate", qrID)
+	reqBody := map[string]int64{"amount": amount}
+	return c.doPostJSON(ctx, path, "2022-07-31", reqBody, nil)
+}
+
+// SimulatePaymentRequest triggers a simulated payment in Xendit Test Mode (Payment Requests API).
+func (c *Client) SimulatePaymentRequest(ctx context.Context, paymentRequestID string, amount int64) error {
+	path := fmt.Sprintf("/payment_requests/%s/simulate", paymentRequestID)
+	reqBody := map[string]int64{"amount": amount}
+	return c.doPostJSON(ctx, path, "", reqBody, nil)
+}
+
+func (c *Client) doPostJSON(ctx context.Context, path, apiVersion string, reqBody, respOut any) error {
+	bodyBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return fmt.Errorf("gagal serialisasi request Xendit: %w", err)
+	}
+
+	endpoint := fmt.Sprintf("%s%s", c.baseURL, path)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return nil, fmt.Errorf("gagal membuat request HTTP: %w", err)
+		return fmt.Errorf("gagal membuat request HTTP: %w", err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("api-version", "2022-07-31")
+	if apiVersion != "" {
+		req.Header.Set("api-version", apiVersion)
+	}
 	req.SetBasicAuth(c.secretKey, "")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("gagal mengirim request ke Xendit: %w", err)
+		return fmt.Errorf("gagal mengirim request ke Xendit: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("gagal membaca response body Xendit: %w", err)
+		return fmt.Errorf("gagal membaca response body Xendit: %w", err)
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("xendit api error (status %d): %s", resp.StatusCode, string(respBytes))
+		return fmt.Errorf("xendit api error (status %d): %s", resp.StatusCode, string(respBytes))
 	}
 
-	var qrResp QRCodeResponse
-	if err := json.Unmarshal(respBytes, &qrResp); err != nil {
-		return nil, fmt.Errorf("gagal parsing response JSON Xendit: %w", err)
+	if respOut != nil && len(respBytes) > 0 {
+		if err := json.Unmarshal(respBytes, respOut); err != nil {
+			return fmt.Errorf("gagal parsing response JSON Xendit: %w", err)
+		}
 	}
 
-	return &qrResp, nil
+	return nil
 }

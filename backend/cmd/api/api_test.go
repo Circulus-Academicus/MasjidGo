@@ -176,7 +176,9 @@ func setupTestApp(t *testing.T) (*fiber.App, *pgRepo.DB, *redisRepo.RedisClient,
 	// Donations & Webhooks
 	api.Post("/donations", jwtManager.OptionalAuth(), middleware.RequireIdempotencyKey(), donationHandler.CreateDonation)
 	api.Get("/donations/:id", jwtManager.Protected(), donationHandler.GetDonation)
+	api.Post("/donations/:id/simulate", jwtManager.OptionalAuth(), donationHandler.SimulateDonation)
 	api.Post("/webhooks/payment", donationHandler.HandlePaymentWebhook)
+	api.Post("/webhooks/xendit", donationHandler.HandlePaymentWebhook)
 
 	// Admin
 	admin := api.Group("/admin", jwtManager.Protected(), middleware.RequireAdmin())
