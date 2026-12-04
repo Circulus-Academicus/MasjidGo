@@ -161,6 +161,7 @@ export function mapApiMosque(mosque: ApiMosque): Mosque {
   const city = cityFromAddress(mosque.address)
   const verified = mosque.status === 'verified'
   const description = `Masjid ${mosque.name} di ${mosque.address}.`
+  const customCover = mosque.cover_image_url?.trim()
 
   return {
     id: mosque.id,
@@ -173,7 +174,7 @@ export function mapApiMosque(mosque: ApiMosque): Mosque {
     facilities: verified
       ? ['Terverifikasi MasjidGo', 'Informasi kegiatan', 'Program donasi']
       : ['Informasi kegiatan'],
-    image: pickImage(MOSQUE_IMAGES, mosque.id),
+    image: customCover || pickImage(MOSQUE_IMAGES, mosque.id),
     description,
     fullDescription: description,
     verified,

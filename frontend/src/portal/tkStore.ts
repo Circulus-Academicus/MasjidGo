@@ -18,6 +18,7 @@ import type {
   ApiVoucherCampaign,
 } from '@/services/apiTypes'
 import { useAuthStore } from '@/stores/auth'
+import { useMosqueStore } from '@/stores/mosques'
 
 import { portalAccessOf } from './access'
 import { buildXlsx } from './tk/xlsx'
@@ -37,6 +38,7 @@ export const tk = reactive({
   mosqueStatus: '' as string,
   mosqueAddress: '',
   qrisRef: '',
+  coverImageUrl: '',
 })
 
 export const selectedMosqueId = ref<string>('')
@@ -768,6 +770,7 @@ export async function loadKyc(): Promise<void> {
     tk.mosqueStatus = mosqueRes.data.status
     tk.mosqueAddress = mosqueRes.data.address
     tk.qrisRef = mosqueRes.data.qris_ref ?? ''
+    tk.coverImageUrl = mosqueRes.data.cover_image_url ?? ''
     if (mosqueRes.data.status === 'verified') {
       tk.kycStatus = 'approved'
     }
@@ -815,6 +818,39 @@ export async function submitKyc(input: {
 
   await loadKyc()
   return { ok: true }
+}
+
+/* ------------------------- Foto Sampul Masjid -------------------------- */
+export async function loadMosqueCover(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return
+  const res = await apiClient.get<ApiMosque>(`/mosques/${mosqueId}`)
+  if (res.ok) {
+    tk.coverImageUrl = res.data.cover_image_url ?? ''
+  }
+}
+
+export async function uploadMosqueCover(
+  file: File,
+): Promise<{ ok: boolean; coverImageUrl?: string; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const res = await apiClient.post<ApiMosque>(`/mosques/${mosqueId}/cover`, formData)
+  if (!res.ok) return { ok: false, message: res.message }
+
+  const coverUrl = res.data.cover_image_url ?? ''
+  tk.coverImageUrl = coverUrl
+
+  const mosqueStore = useMosqueStore()
+  if (mosqueStore.list.length > 0) {
+    await mosqueStore.load()
+  }
+
+  return { ok: true, coverImageUrl: coverUrl }
 }
 
 /* ------------------------------ Scanner -------------------------------- */

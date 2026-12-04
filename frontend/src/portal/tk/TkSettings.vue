@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
-import { notify } from '../tkStore'
+import { loadMosqueCover, notify, tk, uploadMosqueCover } from '../tkStore'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
 import TkField from './TkField.vue'
@@ -66,6 +66,89 @@ async function submit() {
   cur.value = nw.value = conf.value = ''
   notify('Password berhasil diperbarui.')
 }
+
+/* ---- foto sampul masjid ---- */
+const MAX_COVER_BYTES = 5 * 1024 * 1024
+const ALLOWED_COVER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const coverInput = ref<HTMLInputElement | null>(null)
+const selectedCoverFile = ref<File | null>(null)
+const selectedCoverPreview = ref('')
+const coverErr = ref('')
+const coverSaved = ref(false)
+const coverBusy = ref(false)
+
+const displayedCoverUrl = computed(() => selectedCoverPreview.value || tk.coverImageUrl)
+
+function revokePreview() {
+  if (selectedCoverPreview.value) {
+    URL.revokeObjectURL(selectedCoverPreview.value)
+    selectedCoverPreview.value = ''
+  }
+}
+
+function triggerCoverPicker() {
+  coverInput.value?.click()
+}
+
+function onCoverFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  coverErr.value = ''
+  coverSaved.value = false
+
+  if (!file) return
+
+  if (!ALLOWED_COVER_TYPES.has(file.type)) {
+    coverErr.value = 'Format foto harus JPG, PNG, atau WebP.'
+    return
+  }
+  if (file.size > MAX_COVER_BYTES) {
+    coverErr.value = 'Ukuran foto maksimal 5 MB.'
+    return
+  }
+
+  revokePreview()
+  selectedCoverFile.value = file
+  selectedCoverPreview.value = URL.createObjectURL(file)
+}
+
+function cancelSelectedCover() {
+  revokePreview()
+  selectedCoverFile.value = null
+  coverErr.value = ''
+}
+
+async function submitCover() {
+  if (!selectedCoverFile.value) {
+    coverErr.value = 'Pilih file foto sampul terlebih dahulu.'
+    return
+  }
+  coverErr.value = ''
+  coverSaved.value = false
+  coverBusy.value = true
+
+  const res = await uploadMosqueCover(selectedCoverFile.value)
+  coverBusy.value = false
+
+  if (!res.ok) {
+    coverErr.value = res.message || 'Gagal mengunggah foto sampul masjid.'
+    return
+  }
+
+  revokePreview()
+  selectedCoverFile.value = null
+  coverSaved.value = true
+  notify('Foto sampul masjid berhasil diperbarui.')
+}
+
+onMounted(() => {
+  void loadMosqueCover()
+})
+
+onBeforeUnmount(() => {
+  revokePreview()
+})
 </script>
 
 <template>
@@ -100,6 +183,79 @@ async function submit() {
       <TkBtn variant="outline" icon="edit" @click="openEdit">Ubah informasi akun</TkBtn>
     </div>
   </TkCard>
+
+  <TkCard class="cover-card">
+    <div class="form-section">
+      <div class="icon-round"><TkIcon name="camera" /></div>
+      <div>
+        <h2>Foto Utama / Sampul Masjid</h2>
+        <p>Ditampilkan di halaman Jelajah Masjid dan Detail Masjid (JPG, PNG, WebP maks. 5 MB).</p>
+      </div>
+    </div>
+
+    <div class="cover-editor">
+      <div class="cover-preview">
+        <img
+          v-if="displayedCoverUrl"
+          :src="displayedCoverUrl"
+          :alt="`Foto sampul ${me.mosqueName.value}`"
+        />
+        <div v-else class="cover-placeholder">
+          <TkIcon name="mosque" :size="32" />
+          <span>Belum ada foto sampul khusus</span>
+          <small>Saat ini menggunakan gambar fallback bawaan.</small>
+        </div>
+      </div>
+
+      <div class="cover-controls">
+        <input
+          ref="coverInput"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          class="sr-only"
+          @change="onCoverFileChange"
+        />
+
+        <div class="cover-actions">
+          <TkBtn variant="outline" icon="upload" :disabled="coverBusy" @click="triggerCoverPicker">
+            Pilih Foto
+          </TkBtn>
+          <TkBtn
+            icon="check"
+            :disabled="coverBusy || !selectedCoverFile"
+            @click="submitCover"
+          >
+            {{ coverBusy ? 'Mengunggah…' : 'Simpan Foto Sampul' }}
+          </TkBtn>
+          <TkBtn
+            v-if="selectedCoverFile && !coverBusy"
+            variant="outline"
+            icon="x"
+            @click="cancelSelectedCover"
+          >
+            Batal
+          </TkBtn>
+        </div>
+
+        <p v-if="selectedCoverFile" class="cover-meta">
+          Dipilih: <b>{{ selectedCoverFile.name }}</b>
+          ({{ (selectedCoverFile.size / (1024 * 1024)).toFixed(2) }} MB)
+        </p>
+
+        <div v-if="coverErr" class="status-banner red" role="alert">
+          <TkIcon name="alert" :size="17" />
+          <div>
+            <b>{{ coverErr }}</b>
+          </div>
+        </div>
+        <div v-if="coverSaved" class="inline-success">
+          <TkIcon name="check" :size="17" />
+          <span>Foto sampul masjid berhasil disimpan dan langsung aktif di portal jamaah.</span>
+        </div>
+      </div>
+    </div>
+  </TkCard>
+
   <div class="settings-grid">
     <TkCard>
       <div class="form-section">
@@ -177,3 +333,91 @@ async function submit() {
     </template>
   </TkModal>
 </template>
+
+<style scoped>
+.cover-card {
+  margin-bottom: 18px;
+}
+
+.cover-editor {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.cover-preview {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-2, #f4f7f5);
+}
+
+.cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  color: var(--ink-soft, #5f7067);
+}
+
+.cover-placeholder span {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.cover-placeholder small {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.cover-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cover-meta {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft, #5f7067);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 720px) {
+  .cover-editor {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

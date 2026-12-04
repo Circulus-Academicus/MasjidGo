@@ -32,16 +32,17 @@ const (
 )
 
 type Mosque struct {
-	ID        uuid.UUID    `json:"id"`
-	Name      string       `json:"name"`
-	Slug      string       `json:"slug"`
-	Address   string       `json:"address"`
-	Lat       float64      `json:"lat"`
-	Lng       float64      `json:"lng"`
-	Status    MosqueStatus `json:"status"`
-	QrisRef   *string      `json:"qris_ref,omitempty"`
-	CreatedAt time.Time    `json:"created_at"`
-	Distance  *float64     `json:"distance_meters,omitempty"`
+	ID            uuid.UUID    `json:"id"`
+	Name          string       `json:"name"`
+	Slug          string       `json:"slug"`
+	Address       string       `json:"address"`
+	Lat           float64      `json:"lat"`
+	Lng           float64      `json:"lng"`
+	Status        MosqueStatus `json:"status"`
+	QrisRef       *string      `json:"qris_ref,omitempty"`
+	CoverImageURL *string      `json:"cover_image_url,omitempty"`
+	CreatedAt     time.Time    `json:"created_at"`
+	Distance      *float64     `json:"distance_meters,omitempty"`
 }
 
 type MosqueMember struct {
@@ -119,6 +120,7 @@ type MosqueRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*Mosque, error)
 	GetBySlug(ctx context.Context, slug string) (*Mosque, error)
 	Update(ctx context.Context, mosque *Mosque) error
+	UpdateCoverImage(ctx context.Context, id uuid.UUID, coverImageURL string) error
 	UpdateStatus(ctx context.Context, id uuid.UUID, status MosqueStatus) error
 	List(ctx context.Context, filter MosqueFilter) ([]Mosque, error)
 	

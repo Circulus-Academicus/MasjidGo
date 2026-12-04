@@ -29,11 +29,11 @@ func (r *MosqueRepository) Create(ctx context.Context, m *domain.Mosque, ownerID
 	defer tx.Rollback(ctx)
 
 	insertMosque := `
-		INSERT INTO mosques (id, name, slug, address, lat, lng, status, qris_ref, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO mosques (id, name, slug, address, lat, lng, status, qris_ref, cover_image_url, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	`
 	_, err = tx.Exec(ctx, insertMosque,
-		m.ID, m.Name, m.Slug, m.Address, m.Lat, m.Lng, m.Status, m.QrisRef, m.CreatedAt)
+		m.ID, m.Name, m.Slug, m.Address, m.Lat, m.Lng, m.Status, m.QrisRef, m.CoverImageURL, m.CreatedAt)
 	if err != nil {
 		return err
 	}
@@ -58,13 +58,13 @@ func (r *MosqueRepository) Create(ctx context.Context, m *domain.Mosque, ownerID
 
 func (r *MosqueRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Mosque, error) {
 	query := `
-		SELECT id, name, slug, address, lat, lng, status, qris_ref, created_at
+		SELECT id, name, slug, address, lat, lng, status, qris_ref, cover_image_url, created_at
 		FROM mosques
 		WHERE id = $1
 	`
 	var m domain.Mosque
 	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
+		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CoverImageURL, &m.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
@@ -76,13 +76,13 @@ func (r *MosqueRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.M
 
 func (r *MosqueRepository) GetBySlug(ctx context.Context, slug string) (*domain.Mosque, error) {
 	query := `
-		SELECT id, name, slug, address, lat, lng, status, qris_ref, created_at
+		SELECT id, name, slug, address, lat, lng, status, qris_ref, cover_image_url, created_at
 		FROM mosques
 		WHERE slug = $1
 	`
 	var m domain.Mosque
 	err := r.pool.QueryRow(ctx, query, slug).Scan(
-		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
+		&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CoverImageURL, &m.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrNotFound
@@ -108,6 +108,12 @@ func (r *MosqueRepository) Update(ctx context.Context, m *domain.Mosque) error {
 	return err
 }
 
+func (r *MosqueRepository) UpdateCoverImage(ctx context.Context, id uuid.UUID, coverImageURL string) error {
+	query := `UPDATE mosques SET cover_image_url = $1 WHERE id = $2`
+	_, err := r.pool.Exec(ctx, query, coverImageURL, id)
+	return err
+}
+
 func (r *MosqueRepository) UpdateStatus(ctx context.Context, id uuid.UUID, status domain.MosqueStatus) error {
 	query := `UPDATE mosques SET status = $1 WHERE id = $2`
 	_, err := r.pool.Exec(ctx, query, status, id)
@@ -123,7 +129,7 @@ func (r *MosqueRepository) List(ctx context.Context, filter domain.MosqueFilter)
 
 	if hasGeo {
 		sb.WriteString(fmt.Sprintf(`
-			SELECT id, name, slug, address, lat, lng, status, qris_ref, created_at,
+			SELECT id, name, slug, address, lat, lng, status, qris_ref, cover_image_url, created_at,
 			       earth_distance(ll_to_earth(lat, lng), ll_to_earth($%d, $%d)) AS dist
 			FROM mosques
 			WHERE 1=1
@@ -139,7 +145,7 @@ func (r *MosqueRepository) List(ctx context.Context, filter domain.MosqueFilter)
 		}
 	} else {
 		sb.WriteString(`
-			SELECT id, name, slug, address, lat, lng, status, qris_ref, created_at, 0.0 AS dist
+			SELECT id, name, slug, address, lat, lng, status, qris_ref, cover_image_url, created_at, 0.0 AS dist
 			FROM mosques
 			WHERE 1=1
 		`)
@@ -181,7 +187,7 @@ func (r *MosqueRepository) List(ctx context.Context, filter domain.MosqueFilter)
 		var m domain.Mosque
 		var dist float64
 		err := rows.Scan(
-			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt, &dist)
+			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CoverImageURL, &m.CreatedAt, &dist)
 		if err != nil {
 			return nil, err
 		}
@@ -269,7 +275,7 @@ func (r *MosqueRepository) ListMembers(ctx context.Context, mosqueID uuid.UUID) 
 func (r *MosqueRepository) ListUserMosques(ctx context.Context, userID uuid.UUID) ([]domain.MosqueMember, error) {
 	query := `
 		SELECT mm.id, mm.mosque_id, mm.user_id, mm.member_role, mm.created_at,
-		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.cover_image_url, m.created_at
 		FROM mosque_members mm
 		JOIN mosques m ON m.id = mm.mosque_id
 		WHERE mm.user_id = $1
@@ -287,7 +293,7 @@ func (r *MosqueRepository) ListUserMosques(ctx context.Context, userID uuid.UUID
 		var m domain.Mosque
 		err := rows.Scan(
 			&mm.ID, &mm.MosqueID, &mm.UserID, &mm.MemberRole, &mm.CreatedAt,
-			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
+			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CoverImageURL, &m.CreatedAt)
 		if err != nil {
 			return nil, err
 		}
@@ -353,7 +359,7 @@ func (r *MosqueRepository) GetVerificationByID(ctx context.Context, id uuid.UUID
 func (r *MosqueRepository) ListVerifications(ctx context.Context, status *domain.VerificationStatus) ([]domain.MosqueVerification, error) {
 	query := `
 		SELECT v.id, v.mosque_id, v.sk_document_url, v.dmi_number, v.status, v.reviewed_by, v.review_note, v.reviewed_at,
-		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.created_at
+		       m.id, m.name, m.slug, m.address, m.lat, m.lng, m.status, m.qris_ref, m.cover_image_url, m.created_at
 		FROM mosque_verifications v
 		JOIN mosques m ON m.id = v.mosque_id
 		WHERE ($1::varchar IS NULL OR v.status = $1)
@@ -377,7 +383,7 @@ func (r *MosqueRepository) ListVerifications(ctx context.Context, status *domain
 		var m domain.Mosque
 		err := rows.Scan(
 			&v.ID, &v.MosqueID, &v.SkDocumentURL, &v.DmiNumber, &v.Status, &v.ReviewedBy, &v.ReviewNote, &v.ReviewedAt,
-			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CreatedAt)
+			&m.ID, &m.Name, &m.Slug, &m.Address, &m.Lat, &m.Lng, &m.Status, &m.QrisRef, &m.CoverImageURL, &m.CreatedAt)
 		if err != nil {
 			return nil, err
 		}

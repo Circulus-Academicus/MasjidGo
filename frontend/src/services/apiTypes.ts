@@ -47,6 +47,7 @@ export interface ApiMosque {
   lng: number
   status: string
   qris_ref?: string | null
+  cover_image_url?: string | null
   created_at: string
   /** Hanya ada bila daftar diminta dengan koordinat pengguna. */
   distance_meters?: number | null

@@ -46,7 +46,8 @@ const go = (label: string) => {
 }
 const isActive = (label: string) =>
   current.value === label ||
-  (label === 'Lainnya' && ['Petugas', 'Panitia', 'Donasi', 'Pengaturan'].includes(current.value))
+  (label === 'Lainnya' &&
+    ['Jumat Berkah', 'Petugas', 'Panitia', 'Donasi', 'Pengaturan'].includes(current.value))
 
 watch(
   () => route.path,
