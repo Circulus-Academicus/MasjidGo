@@ -1,7 +1,13 @@
 package handler
 
 import (
+	"context"
+	"mime"
+	"net/url"
+	"path"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -42,7 +48,74 @@ func (h *AdminHandler) ListVerifications(c *fiber.Ctx) error {
 		return err
 	}
 
+	for i := range verifs {
+		h.enrichVerificationDocument(c.Context(), &verifs[i])
+	}
+
 	return response.OK(c, verifs)
+}
+
+func (h *AdminHandler) GetVerification(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID verifikasi tidak valid")
+	}
+
+	verif, err := h.adminUc.GetVerificationByID(c.Context(), id)
+	if err != nil {
+		return err
+	}
+
+	h.enrichVerificationDocument(c.Context(), verif)
+	return response.OK(c, verif)
+}
+
+func (h *AdminHandler) enrichVerificationDocument(ctx context.Context, v *domain.MosqueVerification) {
+	if v == nil || strings.TrimSpace(v.SkDocumentURL) == "" {
+		return
+	}
+
+	raw := strings.TrimSpace(v.SkDocumentURL)
+	ext, contentType := detectDocumentType(raw)
+	v.DocumentExt = ext
+	v.DocumentContentType = contentType
+
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		v.DocumentURL = raw
+		return
+	}
+
+	if h.store != nil && h.store.IsS3() {
+		if presigned, err := h.store.PresignGetURL(ctx, raw, 30*time.Minute); err == nil && presigned != "" {
+			v.DocumentURL = presigned
+		}
+	}
+}
+
+func detectDocumentType(rawPath string) (string, string) {
+	cleanPath := rawPath
+	if parsed, err := url.Parse(rawPath); err == nil && parsed.Path != "" {
+		cleanPath = parsed.Path
+	}
+
+	ext := strings.ToLower(path.Ext(cleanPath))
+	switch ext {
+	case ".pdf":
+		return ext, "application/pdf"
+	case ".jpg", ".jpeg":
+		return ext, "image/jpeg"
+	case ".png":
+		return ext, "image/png"
+	case ".webp":
+		return ext, "image/webp"
+	}
+
+	if ext != "" {
+		if ct := mime.TypeByExtension(ext); ct != "" {
+			return ext, ct
+		}
+	}
+	return ext, "application/octet-stream"
 }
 
 func (h *AdminHandler) DownloadVerificationDocument(c *fiber.Ctx) error {

@@ -165,6 +165,9 @@ function mapApiVerification(v: ApiMosqueVerification): KycRow {
     lng: m?.lng,
     qrisRef: m?.qris_ref ?? undefined,
     skDocumentUrl: v.sk_document_url,
+    documentUrl: v.document_url || undefined,
+    documentContentType: v.document_content_type || undefined,
+    documentExt: v.document_ext || undefined,
     decidedAt: v.reviewed_at ? formatDateTime(v.reviewed_at) : undefined,
     note: v.review_note ?? undefined,
   }

@@ -836,6 +836,18 @@ tbody tr:not(.row-failed) .btn-soft:disabled {
   place-items: center;
   color: var(--muted);
 }
+.doc-tools button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.doc-tools button.doc-zoom-reset {
+  width: auto;
+  padding: 0 8px;
+  border-inline: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
 .doc-tools span {
   padding: 0 8px;
   border-inline: 1px solid var(--line);
@@ -848,9 +860,55 @@ tbody tr:not(.row-failed) .btn-soft:disabled {
   height: 610px;
   background: #eaedea;
   border-radius: 10px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+.document-image-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 16px;
+}
+.document-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center;
+  transition: transform 0.15s ease;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px #1b2a2420;
+}
+.document-pdf-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+}
+.document-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px;
+  max-width: 360px;
+  color: var(--muted);
+}
+.document-fallback strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.document-fallback p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .document-paper {
   width: 400px;

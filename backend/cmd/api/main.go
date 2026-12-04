@@ -276,6 +276,7 @@ func main() {
 	// ==================== ADMIN PUSAT ====================
 	admin := api.Group("/admin", jwtManager.Protected(), middleware.RequireAdmin())
 	admin.Get("/verifications", adminHandler.ListVerifications)
+	admin.Get("/verifications/:id", adminHandler.GetVerification)
 	admin.Get("/kyc-queue", adminHandler.ListVerifications)
 	admin.Get("/verifications/:id/document", adminHandler.DownloadVerificationDocument)
 	admin.Post("/verifications/:id/approve", adminHandler.ApproveVerification)
