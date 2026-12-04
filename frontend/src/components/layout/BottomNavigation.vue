@@ -27,15 +27,15 @@ const auth = useAuthStore()
         <a
           :href="href"
           :aria-current="isNavItemActive(item, route.path) ? 'page' : undefined"
-          class="group flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 transition"
+          class="group flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 transition active:scale-95"
           @click="navigate"
         >
           <span
             class="relative flex h-7 w-9 items-center justify-center rounded-md transition-colors"
             :class="
               isNavItemActive(item, route.path)
-                ? 'bg-primary-soft text-primary'
-                : 'text-text-muted group-hover:text-primary-dark'
+                ? 'bg-primary-soft text-primary group-hover:text-primary-dark'
+                : 'text-text-muted group-hover:bg-primary-soft/70 group-hover:text-primary-dark'
             "
           >
             <AppIcon
@@ -59,7 +59,7 @@ const auth = useAuthStore()
             class="w-full truncate text-center text-[10px] leading-none transition-colors"
             :class="
               isNavItemActive(item, route.path)
-                ? 'font-semibold text-primary'
+                ? 'font-semibold text-primary group-hover:text-primary-dark'
                 : 'font-medium text-text-muted group-hover:text-primary-dark'
             "
           >

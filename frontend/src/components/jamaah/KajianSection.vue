@@ -19,7 +19,6 @@ const featuredKajian = computed(() => events.upcomingKajian.slice(0, 3))
   <section class="space-y-4">
     <SectionHeader
       title="Kajian terverifikasi"
-      description="Ikuti kajian pilihan dari masjid terdekat di sekitarmu."
       link-to="/tiket?jenis=kajian"
       link-label="Lihat semua kajian"
     />
@@ -29,22 +28,8 @@ const featuredKajian = computed(() => events.upcomingKajian.slice(0, 3))
         <SkeletonGrid grid-class="sm:grid-cols-3" />
       </template>
 
-      <!-- [SCROLL SAMPING KARTU MOBILE]
-           - Di mobile (< sm): `flex overflow-x-auto snap-x snap-mandatory` bikin kartu digeser ke samping,
-             dan `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` menghilangkan garis bar di bawahnya.
-           - Di layar sm ke atas: otomatis kembali menjadi `sm:grid sm:grid-cols-3`. -->
-      <div
-        v-if="featuredKajian.length"
-        class="-mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0"
-      >
-        <!-- [LEBAR KARTU SAAT SCROLL] `w-[272px] shrink-0 snap-start` mencegah kartu menyempit & mengunci posisi geser di mobile -->
-        <div
-          v-for="kajian in featuredKajian"
-          :key="kajian.id"
-          class="w-[272px] shrink-0 snap-start sm:w-auto"
-        >
-          <KajianListCard :kajian="kajian" class="h-full" />
-        </div>
+      <div v-if="featuredKajian.length" class="grid gap-4 sm:grid-cols-3 xl:grid-cols-3">
+        <KajianListCard v-for="kajian in featuredKajian" :key="kajian.id" :kajian="kajian" />
       </div>
 
       <EmptyState
