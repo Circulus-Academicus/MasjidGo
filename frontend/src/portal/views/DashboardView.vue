@@ -16,7 +16,7 @@ const me = usePortalIdentity()
 const stats = computed(() => [
   {
     label: 'Antrean KYC Menunggu',
-    value: String(pendingKycCount.value),
+    value: String(admin.stats?.verifications_pending ?? pendingKycCount.value),
     icon: ClipboardCheck,
     to: '/admin/kyc',
     tone: 'orange',
@@ -24,7 +24,10 @@ const stats = computed(() => [
   },
   {
     label: 'Total Masjid Terverifikasi',
-    value: String(admin.mosques.filter((m) => m.status === 'Terverifikasi').length),
+    value: String(
+      admin.stats?.mosques?.verified ??
+        admin.mosques.filter((m) => m.status === 'Terverifikasi').length,
+    ),
     icon: Mosque,
     to: '/admin/masjid',
     tone: 'green',
@@ -85,7 +88,7 @@ const columns = [
     </UiCard>
     <UiCard class="activity-card">
       <SectionHead title="Aktivitas Terakhir" subtitle="Jejak perubahan terbaru" />
-      <div class="timeline">
+      <div v-if="admin.activities.length" class="timeline">
         <div v-for="(a, i) in admin.activities" :key="i" class="timeline-item">
           <div class="timeline-dot">
             <Bot v-if="a[0] === 'Sistem'" :size="14" /><User v-else :size="14" />
@@ -98,6 +101,9 @@ const columns = [
           </div>
         </div>
       </div>
+      <p v-else style="color: var(--muted); font-size: 13px; padding: 12px 0;">
+        Belum ada aktivitas pada sesi ini.
+      </p>
     </UiCard>
   </div>
 </template>

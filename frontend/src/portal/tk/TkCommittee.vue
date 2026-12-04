@@ -1,40 +1,69 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 
-import { inviteMember, members, notify, phoneTaken, removeMember, type Member } from '../tkStore'
+import {
+  inviteMember,
+  members,
+  notify,
+  phoneTaken,
+  removeMember,
+  updateMemberRole,
+  type Member,
+  type MemberRole,
+} from '../tkStore'
 import { isValidPhone } from './format'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
+import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkModal from './TkModal.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
 
 const open = ref(false)
-const form = reactive({ name: '', phone: '', role: 'Panitia' as 'Bendahara' | 'Panitia' })
+const saving = ref(false)
+const form = reactive({ phone: '', role: 'Panitia' as 'Bendahara' | 'Panitia' })
 const errors = reactive<Record<string, string>>({})
 const removing = ref<Member | null>(null)
 
 function openInvite() {
   Object.keys(errors).forEach((k) => delete errors[k])
-  Object.assign(form, { name: '', phone: '', role: 'Panitia' })
+  Object.assign(form, { phone: '', role: 'Panitia' })
   open.value = true
 }
-function sendInvite() {
+async function sendInvite() {
   Object.keys(errors).forEach((k) => delete errors[k])
   if (!isValidPhone(form.phone)) errors.phone = 'Nomor HP tidak valid. Contoh: 0812 3456 7890.'
   else if (phoneTaken(form.phone)) errors.phone = 'Nomor ini sudah terdaftar di panitia.'
-  if (Object.keys(errors).length) return
-  inviteMember({ name: form.name, phone: form.phone, role: form.role })
+  if (Object.keys(errors).length || saving.value) return
+  saving.value = true
+  const res = await inviteMember({ phone: form.phone, role: form.role })
+  saving.value = false
+  if (!res.ok) {
+    errors.phone = res.message || 'Gagal mengundang anggota.'
+    return
+  }
   open.value = false
-  notify(`Undangan dikirim ke ${form.phone.trim()} sebagai ${form.role}.`)
+  notify(`Anggota dengan nomor ${form.phone.trim()} ditambahkan sebagai ${form.role}.`)
 }
-function confirmRemove() {
+async function onRoleChange(m: Member, role: Exclude<MemberRole, 'Owner'>) {
+  const res = await updateMemberRole(m.userId, role)
+  if (!res.ok) {
+    notify(res.message || 'Gagal mengubah peran.')
+    return
+  }
+  notify(`Peran ${m.name} diubah menjadi ${role}.`)
+}
+async function confirmRemove() {
   if (!removing.value) return
-  const pending = removing.value.status === 'Diundang'
-  removeMember(removing.value.id)
-  notify(pending ? 'Undangan dibatalkan.' : `${removing.value.name} dikeluarkan dari panitia.`)
+  const target = removing.value
+  const res = await removeMember(target.userId)
   removing.value = null
+  if (!res.ok) {
+    notify(res.message || 'Gagal mengeluarkan anggota.')
+    return
+  }
+  notify(`${target.name} dikeluarkan dari panitia.`)
 }
 </script>
 
@@ -66,10 +95,10 @@ function confirmRemove() {
       >
       <select
         v-if="m.role !== 'Owner' && m.status === 'Aktif'"
-        v-model="m.role"
+        :value="m.role"
         class="role-select"
         :aria-label="`Peran ${m.name}`"
-        @change="notify(`Peran ${m.name} diubah menjadi ${m.role}.`)"
+        @change="onRoleChange(m, ($event.target as HTMLSelectElement).value as 'Bendahara' | 'Panitia')"
       >
         <option>Bendahara</option>
         <option>Panitia</option>
@@ -79,19 +108,17 @@ function confirmRemove() {
       </button>
       <span v-else class="muted-note">Pemilik tidak dapat dikeluarkan</span>
     </div>
+    <TkEmpty v-if="!members.length" mode="empty" @reset="openInvite" />
   </TkCard>
 
   <TkModal
     :open="open"
     title="Undang anggota"
-    description="Undangan dikirim ke nomor HP. Anggota masuk dengan akun MasjidGo miliknya."
+    description="Tambahkan pengurus menggunakan nomor HP akun MasjidGo miliknya."
     icon="user"
     @close="open = false"
   >
     <div class="form-grid single">
-      <TkField label="Nama (opsional)"
-        ><input v-model="form.name" placeholder="Nama calon anggota"
-      /></TkField>
       <TkField label="Nomor HP" :error="errors.phone"
         ><input v-model="form.phone" inputmode="tel" placeholder="08xx xxxx xxxx"
       /></TkField>
@@ -104,7 +131,7 @@ function confirmRemove() {
     </div>
     <template #footer>
       <TkBtn variant="outline" @click="open = false">Batal</TkBtn>
-      <TkBtn icon="send" @click="sendInvite">Kirim undangan</TkBtn>
+      <TkBtn icon="send" :disabled="saving" @click="sendInvite">Tambahkan anggota</TkBtn>
     </template>
   </TkModal>
 

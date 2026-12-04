@@ -2,31 +2,13 @@ import { type LedgerEntry, type NewLedger } from '../tkStore'
 import { fmtDate, isValidISO, toAmount } from './format'
 import type { Cell } from './xlsx'
 
-export const TEMPLATE_HEADER = [
-  'Tanggal (YYYY-MM-DD)',
-  'Jenis (Masuk/Keluar)',
-  'Keterangan',
-  'Catatan',
-  'Nominal',
-]
+export const TEMPLATE_HEADER = ['Tanggal', 'Jenis', 'Nominal', 'Keterangan']
 
 export function templateRows(): Cell[][] {
   return [
     TEMPLATE_HEADER,
-    [
-      '2025-05-22',
-      'Masuk',
-      'CONTOH - Tromol Jumat (hapus baris ini)',
-      'Penerimaan pekan ke-3',
-      3850000,
-    ],
-    [
-      '2025-05-23',
-      'Keluar',
-      'CONTOH - Belanja kebersihan (hapus baris ini)',
-      'Nota #K-104',
-      425000,
-    ],
+    ['2026-03-01', 'Masuk', 5000000, 'CONTOH - Kotak Infaq Jumat (hapus baris ini)'],
+    ['2026-03-02', 'Keluar', 750000, 'CONTOH - Belanja kebersihan (hapus baris ini)'],
   ]
 }
 
@@ -35,11 +17,12 @@ type ViewRow = LedgerEntry & { balance: number }
 export function reportRows(
   rowsNewestFirst: ViewRow[],
   s: { income: number; expense: number; surplus: number; balance: number },
+  mosqueName = 'Masjid',
 ): Cell[][] {
   const asc = [...rowsNewestFirst].reverse()
   return [
     ['Buku Kas Internal Masjid'],
-    ['Masjid Agung Surakarta'],
+    [mosqueName],
     [],
     ['Tanggal', 'Transaksi', 'Catatan', 'Jenis', 'Masuk', 'Keluar', 'Saldo'],
     ...asc.map((e): Cell[] => [

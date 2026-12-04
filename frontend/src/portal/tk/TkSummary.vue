@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { usePortalIdentity } from '../identity'
-import { campaigns, events, ledgerSummary, roster, swaps, tk, tkPages } from '../tkStore'
+import { campaigns, events, ledger, ledgerSummary, roster, swaps, tk, tkPages } from '../tkStore'
 import { fmtDate, rupiah } from './format'
 import TkCard from './TkCard.vue'
+import TkEmpty from './TkEmpty.vue'
 import TkIcon from './TkIcon.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
@@ -29,10 +30,11 @@ const nextEvent = computed(
 const duty = computed(() => roster[0])
 const khotib = computed(() => duty.value?.slots.find((s) => s.role === 'Khotib')?.name)
 const pct = computed(() =>
-  campaign.value
+  campaign.value && campaign.value.target > 0
     ? Math.min(100, Math.round((campaign.value.collected / campaign.value.target) * 100))
     : 0,
 )
+const recentLedger = computed(() => ledger.slice(0, 4))
 
 const cards = computed<
   { title: string; value: string; sub: string; icon: IconName; page: string; progress?: number }[]
@@ -140,16 +142,19 @@ const openTask = () => go(tk.kycStatus === 'approved' ? 'Petugas' : 'KYC')
     </div>
     <button @click="go('Kas & Laporan')">Lihat semua</button>
   </div>
-  <TkCard class="activity-list">
-    <div class="activity">
-      <div class="icon-round pale"><TkIcon name="heart" /></div>
-      <div><b>Donasi online diterima</b><span>Hamba Allah · 10 menit lalu</span></div>
-      <strong>+ Rp 250.000</strong>
-    </div>
-    <div class="activity">
-      <div class="icon-round pale"><TkIcon name="calendar" /></div>
-      <div><b>3 peserta baru terdaftar</b><span>Kajian Muamalah · 45 menit lalu</span></div>
-      <TkPill tone="green" icon="check">Terdaftar</TkPill>
+  <TkCard v-if="recentLedger.length" class="activity-list">
+    <div v-for="item in recentLedger" :key="item.id" class="activity">
+      <div class="icon-round pale">
+        <TkIcon :name="item.kind === 'Online' ? 'heart' : 'wallet'" />
+      </div>
+      <div>
+        <b>{{ item.title }}</b
+        ><span>{{ item.note }} · {{ fmtDate(item.date) }}</span>
+      </div>
+      <strong :class="item.sign === 1 ? 'positive' : ''">
+        {{ item.sign === 1 ? '+' : '-' }} {{ rupiah(item.amount) }}
+      </strong>
     </div>
   </TkCard>
+  <TkEmpty v-else mode="empty" @reset="go('Kas & Laporan')" />
 </template>

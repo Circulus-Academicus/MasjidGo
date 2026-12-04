@@ -8,7 +8,6 @@ import {
   Bell,
   CheckCircle2,
   ChevronDown,
-  Clock3,
   IdCard,
   LockKeyhole,
   LogOut,
@@ -23,18 +22,12 @@ import { menu } from '../data'
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
-import { failedWebhookCount, pendingKycCount, ui } from '../store'
+import { failedWebhookCount, loadAdminPortal, pendingKycCount, ui } from '../store'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const me = usePortalIdentity()
-const states = [
-  ['data', 'Data'],
-  ['loading', 'Memuat'],
-  ['empty', 'Kosong'],
-  ['error', 'Error'],
-] as const
 const isActive = (path: string) => route.path === path || route.path.startsWith(path + '/')
 const goJamaah = () => {
   profileOpen.value = false
@@ -81,6 +74,7 @@ const onKey = (e: KeyboardEvent) => {
 onMounted(() => {
   document.addEventListener('mousedown', onDocClick)
   window.addEventListener('keydown', onKey)
+  void loadAdminPortal()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocClick)
@@ -123,20 +117,6 @@ onBeforeUnmount(() => {
         <header class="topbar">
           <SearchBox v-model="searchQ" placeholder="Cari masjid..." @submit="submitSearch" />
           <div class="topbar-right">
-            <div
-              class="state-switch"
-              title="Hanya untuk demo: pratinjau tampilan Memuat, Kosong, dan Error"
-            >
-              <span class="state-label">Pratinjau:</span>
-              <button
-                v-for="s in states"
-                :key="s[0]"
-                :class="{ active: ui.viewState === s[0] }"
-                @click="ui.viewState = s[0]"
-              >
-                {{ s[1] }}
-              </button>
-            </div>
             <div ref="bellRef" class="bell-wrap">
               <button
                 class="notification"
@@ -193,11 +173,7 @@ onBeforeUnmount(() => {
                   </div>
                   <div>
                     <dt><IdCard :size="13" /> ID Admin</dt>
-                    <dd class="mono">ADM-0001</dd>
-                  </div>
-                  <div>
-                    <dt><Clock3 :size="13" /> Login terakhir</dt>
-                    <dd>18 Jun 2025, 08.12 WIB</dd>
+                    <dd class="mono">{{ auth.user?.id || '-' }}</dd>
                   </div>
                   <div>
                     <dt><LockKeyhole :size="13" /> Hak akses</dt>
@@ -215,7 +191,7 @@ onBeforeUnmount(() => {
           </div>
         </header>
         <main class="content">
-          <ContentState :state="ui.viewState" @retry="ui.viewState = 'data'">
+          <ContentState :state="ui.viewState" @retry="loadAdminPortal">
             <router-view />
           </ContentState>
         </main>

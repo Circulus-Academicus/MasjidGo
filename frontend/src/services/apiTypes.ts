@@ -58,6 +58,7 @@ export interface ApiMosqueMember {
   user_id: string
   member_role: string
   created_at: string
+  user?: ApiUser | null
   mosque?: ApiMosque | null
 }
 
@@ -215,4 +216,106 @@ export interface ApiUploadResponse {
   path: string
   url: string
   file_name: string
+}
+
+export interface ApiLedgerEntry {
+  id: string
+  mosque_id: string
+  direction: 'in' | 'out' | string
+  source: 'tromol' | 'donation' | 'expense' | 'reversal' | string
+  amount: number
+  donation_id?: string | null
+  reverses_id?: string | null
+  created_by: string
+  entry_date: string
+  note: string
+  created_user?: ApiUser | null
+}
+
+export interface ApiLedgerSummary {
+  total_in: number
+  total_out: number
+  balance: number
+}
+
+export interface ApiLedgerResponse {
+  entries: ApiLedgerEntry[] | null
+  summary: ApiLedgerSummary | null
+}
+
+export interface ApiDutyRoster {
+  id: string
+  mosque_id: string
+  user_id: string
+  duty: 'imam' | 'khotib' | 'muazin' | string
+  prayer: 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya' | 'jumat' | string
+  duty_date: string
+  status: 'scheduled' | 'confirmed' | 'swapped' | string
+  user?: ApiUser | null
+  mosque?: ApiMosque | null
+}
+
+export interface ApiDutySwap {
+  id: string
+  roster_id: string
+  to_user_id: string
+  status: 'pending' | 'approved' | 'rejected' | string
+  roster?: ApiDutyRoster | null
+  to_user?: ApiUser | null
+}
+
+export interface ApiMosqueVerification {
+  id: string
+  mosque_id: string
+  sk_document_url: string
+  dmi_number?: string | null
+  status: 'submitted' | 'approved' | 'rejected' | string
+  reviewed_by?: string | null
+  review_note?: string | null
+  reviewed_at?: string | null
+  mosque?: ApiMosque | null
+}
+
+export interface ApiWebhookEvent {
+  id: string
+  provider: string
+  event_id: string
+  payload_hash: string
+  payload: unknown
+  process_status: string
+  received_at: string
+}
+
+export interface ApiAdminStats {
+  mosques: {
+    total: number
+    verified: number
+    pending: number
+    suspended: number
+  }
+  verifications_pending: number
+  users: {
+    total: number
+    active: number
+    blocked: number
+  }
+  events_total: number
+  donations_tx_count: number
+  donations_gross_total: number
+}
+
+export interface ApiCheckinResponse {
+  registration_id: string
+  event_id: string
+  user_name: string
+  status: string
+  message: string
+}
+
+export interface ApiRedeemResponse {
+  claim_id: string
+  campaign_id: string
+  user_name: string
+  status: string
+  message: string
 }
