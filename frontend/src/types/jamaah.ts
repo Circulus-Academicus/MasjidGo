@@ -144,6 +144,8 @@ export type JamaahProfile = {
   phone: string
   city: string
   joinedAt: string
+  /** Foto profil (URL dari backend atau data URL sementara di perangkat). */
+  avatarUrl?: string
   systemRole?: 'jamaah' | 'admin' | 'system'
   mosques?: JamaahMosqueMembership[]
   stats: {

@@ -120,6 +120,7 @@ export function mapApiUser(user: ApiUser): JamaahProfile {
     phone: user.phone,
     city: '',
     joinedAt,
+    avatarUrl: user.avatar_url ?? undefined,
     stats: { kajian: 0, tiket: 0, donasi: 0 },
   }
 }

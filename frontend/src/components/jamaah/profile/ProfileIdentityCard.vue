@@ -11,6 +11,12 @@ const props = defineProps<{
   phone: string
   city: string
   joinedAt: string
+  avatarUrl?: string
+}>()
+
+const emit = defineEmits<{
+  changePhoto: []
+  removePhoto: []
 }>()
 
 const initials = computed(() => getInitials(props.name))
@@ -26,14 +32,51 @@ const biodata = computed<{ label: string; value: string; icon: IconName; amber?:
 <template>
   <section class="card overflow-hidden">
     <div class="flex items-center gap-4 border-b border-primary-muted/70 bg-primary-soft/50 p-5">
-      <span
-        class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-dark text-lg font-extrabold text-white"
-      >
-        {{ initials }}
-      </span>
-      <div class="min-w-0">
+      <div class="group relative shrink-0">
+        <span
+          class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-primary-dark text-lg font-extrabold text-white"
+        >
+          <img
+            v-if="avatarUrl"
+            :src="avatarUrl"
+            :alt="`Foto profil ${name}`"
+            class="h-full w-full object-cover"
+          />
+          <template v-else>{{ initials }}</template>
+        </span>
+
+        <button
+          type="button"
+          class="absolute -right-1.5 -bottom-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-dark text-white ring-2 ring-surface transition hover:bg-primary-hover"
+          aria-label="Ubah foto profil"
+          title="Ubah foto profil"
+          @click="emit('changePhoto')"
+        >
+          <AppIcon name="image" :size="13" />
+        </button>
+      </div>
+
+      <div class="min-w-0 flex-1">
         <h2 class="truncate text-lg font-bold text-text">{{ name }}</h2>
-        <span class="badge badge-primary mt-1 text-primary-dark">Jamaah terdaftar</span>
+
+        <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="badge badge-primary text-primary-dark">Jamaah terdaftar</span>
+          <button
+            type="button"
+            class="text-[11px] font-semibold text-primary-dark transition hover:text-primary hover:underline"
+            @click="emit('changePhoto')"
+          >
+            {{ avatarUrl ? 'Ganti foto' : 'Tambah foto' }}
+          </button>
+          <button
+            v-if="avatarUrl"
+            type="button"
+            class="text-[11px] font-semibold text-danger transition hover:underline"
+            @click="emit('removePhoto')"
+          >
+            Hapus
+          </button>
+        </div>
       </div>
     </div>
 

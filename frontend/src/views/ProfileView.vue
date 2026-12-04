@@ -12,6 +12,10 @@ import ProfileMenuList, { type SettingKey } from '@/components/jamaah/profile/Pr
 import ProfileSettingModal from '@/components/jamaah/profile/ProfileSettingModal.vue'
 import { useToast } from '@/composables/useToast'
 import { fetchUserDonations } from '@/services/donationService'
+import {
+  PROFILE_PHOTO_ACCEPT,
+  prepareProfilePhoto,
+} from '@/services/profilePhotoService'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketStore } from '@/stores/tickets'
 
@@ -25,6 +29,8 @@ const auth = useAuthStore()
 const profile = computed(() => auth.profile)
 const activeModal = ref<SettingKey | null>(null)
 const donationCount = ref<number | string>('–')
+const photoInput = ref<HTMLInputElement | null>(null)
+const isProcessingPhoto = ref(false)
 
 const kajianCount = computed(() => {
   if (ticketStore.status !== 'success') return '–'
@@ -74,6 +80,40 @@ function handleSaveNotifications() {
   show('Pengaturan notifikasi disimpan.', 'success')
 }
 
+function requestPhotoChange() {
+  if (isProcessingPhoto.value) return
+
+  photoInput.value?.click()
+}
+
+async function handlePhotoSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+
+  input.value = ''
+
+  if (!file) return
+
+  isProcessingPhoto.value = true
+
+  const result = await prepareProfilePhoto(file)
+
+  isProcessingPhoto.value = false
+
+  if (!result.ok) {
+    show(result.message, 'warning')
+    return
+  }
+
+  auth.updateAvatar(result.data)
+  show('Foto profil berhasil diperbarui.', 'success')
+}
+
+function removePhoto() {
+  auth.updateAvatar(null)
+  show('Foto profil dihapus.', 'info')
+}
+
 function handleLogout() {
   auth.logout()
   show('Kamu sudah keluar dari akun.', 'info')
@@ -109,6 +149,9 @@ function handleLogout() {
           :phone="profile.phone"
           :city="profile.city"
           :joined-at="profile.joinedAt"
+          :avatar-url="profile.avatarUrl"
+          @change-photo="requestPhotoChange"
+          @remove-photo="removePhoto"
         />
 
         <div class="space-y-5 lg:col-span-2">
@@ -147,6 +190,14 @@ function handleLogout() {
         @close="activeModal = null"
         @save-profile="handleSaveProfile"
         @save-notifications="handleSaveNotifications"
+      />
+
+      <input
+        ref="photoInput"
+        type="file"
+        :accept="PROFILE_PHOTO_ACCEPT"
+        class="hidden"
+        @change="handlePhotoSelected"
       />
     </div>
   </AppLayout>

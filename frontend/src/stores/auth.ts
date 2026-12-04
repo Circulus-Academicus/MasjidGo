@@ -200,6 +200,7 @@ export const useAuthStore = defineStore('auth', () => {
       ...mapped,
       phone: previous?.phone ?? mapped.phone,
       city: previous?.city ?? '',
+      avatarUrl: mapped.avatarUrl || previous?.avatarUrl,
       stats: previous?.stats ?? mapped.stats,
     }
 
@@ -261,6 +262,22 @@ export const useAuthStore = defineStore('auth', () => {
     return { ok: true, data: next }
   }
 
+  /**
+   * Menyimpan foto profil pada sesi perangkat. Saat backend menyediakan
+   * endpoint foto profil, ganti pemanggilnya dengan URL hasil unggahan.
+   */
+  function updateAvatar(avatarUrl: string | null) {
+    if (!user.value) return
+
+    const next: JamaahProfile = {
+      ...user.value,
+      avatarUrl: avatarUrl || undefined,
+    }
+
+    user.value = next
+    writeSession(next, remember.value)
+  }
+
   function changePassword(currentPassword: string, newPassword: string) {
     return changePasswordRequest(currentPassword, newPassword)
   }
@@ -285,6 +302,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshProfile,
     logout,
     updateProfile,
+    updateAvatar,
     changePassword,
     requestPasswordReset,
     resetPassword,

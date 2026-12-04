@@ -13,6 +13,8 @@ export interface ApiUser {
   email_verified_at?: string | null
   last_lat?: number | null
   last_lng?: number | null
+  /** Belum dikirim backend saat ini; disiapkan untuk endpoint foto profil. */
+  avatar_url?: string | null
   created_at: string
 }
 

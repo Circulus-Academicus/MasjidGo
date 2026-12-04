@@ -12,7 +12,6 @@ import {
   fetchDonationStatus,
   type DonationCheckout,
 } from '@/services/donationService'
-import { useAuthStore } from '@/stores/auth'
 import type { EntityId } from '@/types/jamaah'
 import { formatRupiah } from '@/utils/format'
 
@@ -32,10 +31,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 const { show } = useToast()
-const auth = useAuthStore()
 
+// Captcha selalu ditampilkan di popup donasi, termasuk untuk jamaah yang sudah
+// masuk, agar setiap transaksi donasi terlindungi dari kiriman otomatis.
 const isCaptchaEnabled = import.meta.env.VITE_CAPTCHA_ENABLED !== 'false'
-const requiresCaptcha = computed(() => isCaptchaEnabled && !auth.isLoggedIn)
+const requiresCaptcha = computed(() => isCaptchaEnabled)
 
 const step = ref<Step>('form')
 const selectedAmount = ref(DEFAULT_AMOUNT)
