@@ -34,16 +34,16 @@ onMounted(() => {
 
       <DesktopNav />
 
-      <!-- Lokasi kota -->
+      <!-- Lokasi kota (tampil di mobile, tablet, dan desktop) -->
       <button
         type="button"
-        class="ml-3 hidden items-center gap-1.5 rounded-lg border-l border-border py-1.5 pr-2.5 pl-4 text-xs font-medium text-text-secondary transition hover:bg-surface-muted hover:text-text xl:inline-flex"
+        class="ml-1 inline-flex min-w-0 max-w-[132px] items-center gap-1 rounded-full border border-border bg-surface-muted/70 px-2.5 py-1.5 text-xs font-medium text-text-secondary transition hover:bg-surface-muted hover:text-text sm:ml-2 sm:max-w-[200px] lg:max-w-none lg:rounded-lg lg:border-0 lg:border-l lg:bg-transparent lg:py-1.5 lg:pr-2.5 lg:pl-4"
         aria-label="Pilih lokasi kota"
         @click="location.openPicker()"
       >
-        <AppIcon name="mapPin" :size="14" class="text-primary-dark" />
-        <span>{{ location.cityName }}</span>
-        <AppIcon name="chevronDown" :size="13" class="text-text-muted" />
+        <AppIcon name="mapPin" :size="14" class="shrink-0 text-primary-dark" />
+        <span class="truncate">{{ location.isLocating ? 'Mendeteksi...' : location.cityName }}</span>
+        <AppIcon name="chevronDown" :size="13" class="shrink-0 text-text-muted" />
       </button>
 
       <HeaderAccountActions />

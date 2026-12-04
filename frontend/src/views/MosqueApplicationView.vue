@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
+import LocationPinPicker from '@/components/map/LocationPinPicker.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DetailToolbar from '@/components/ui/DetailToolbar.vue'
 import { useToast } from '@/composables/useToast'
@@ -20,6 +21,8 @@ const form = reactive({
   mosqueName: '',
   address: '',
   city: '',
+  lat: -6.2088,
+  lng: 106.8456,
   chairmanName: auth.profile.name,
   phone: auth.profile.phone,
   note: '',
@@ -38,6 +41,15 @@ const errors = computed(() => ({
   mosqueName: form.mosqueName.trim().length >= 3 ? '' : 'Nama masjid minimal 3 karakter.',
   address: form.address.trim().length >= 10 ? '' : 'Alamat minimal 10 karakter agar mudah ditemukan.',
   city: form.city.trim().length >= 3 ? '' : 'Kota atau kabupaten wajib diisi.',
+  coordinates:
+    Number.isFinite(form.lat) &&
+    Number.isFinite(form.lng) &&
+    form.lat >= -90 &&
+    form.lat <= 90 &&
+    form.lng >= -180 &&
+    form.lng <= 180
+      ? ''
+      : 'Titik koordinat masjid pada peta belum valid.',
   chairmanName: form.chairmanName.trim().length >= 3 ? '' : 'Nama pengurus minimal 3 karakter.',
   phone: isValidPhone(form.phone) ? '' : 'Nomor telepon/WhatsApp belum valid.',
   proof: proofError.value || (proofFile.value ? '' : 'Unggah bukti kepengurusan.'),
@@ -90,6 +102,8 @@ async function submit() {
     mosqueName: form.mosqueName.trim(),
     address: form.address.trim(),
     city: form.city.trim(),
+    lat: form.lat,
+    lng: form.lng,
     chairmanName: form.chairmanName.trim(),
     phone: form.phone.trim(),
     note: form.note.trim(),
@@ -175,6 +189,14 @@ const steps = [
             />
             <p v-if="attempted && errors.city" class="mt-1.5 text-xs text-danger">
               {{ errors.city }}
+            </p>
+          </div>
+
+          <div>
+            <span class="field-label">Titik lokasi bangunan masjid</span>
+            <LocationPinPicker v-model:lat="form.lat" v-model:lng="form.lng" />
+            <p v-if="attempted && errors.coordinates" class="mt-1.5 text-xs text-danger">
+              {{ errors.coordinates }}
             </p>
           </div>
 

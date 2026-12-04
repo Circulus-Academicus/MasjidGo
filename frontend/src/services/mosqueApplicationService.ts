@@ -37,6 +37,8 @@ function mapMosqueToApplication(mosque: ApiMosque): MosqueApplication {
     mosqueName: mosque.name,
     address: mosque.address,
     city: cityFromAddress(mosque.address),
+    lat: mosque.lat,
+    lng: mosque.lng,
     chairmanName: '',
     phone: '',
     note: '',
@@ -72,12 +74,15 @@ export async function submitMosqueApplication(
   const upload = await uploadProof(input.proofFile)
   if (!upload.ok) return upload
 
+  const lat = Number.isFinite(input.lat) ? input.lat : DEFAULT_LAT
+  const lng = Number.isFinite(input.lng) ? input.lng : DEFAULT_LNG
+
   const created = await apiClient.post<ApiMosque>('/mosques', {
     name: input.mosqueName.trim(),
     slug: makeSlug(input.mosqueName),
     address: `${input.address.trim()}, ${input.city.trim()}`,
-    lat: DEFAULT_LAT,
-    lng: DEFAULT_LNG,
+    lat,
+    lng,
     sk_document_url: upload.data.path,
   })
 

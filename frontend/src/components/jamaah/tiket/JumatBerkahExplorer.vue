@@ -18,8 +18,10 @@ const filterOptions = [
 
 const events = useEventStore()
 
+const radiusOptions: Array<number | null> = [null, 1, 3, 5, 10, 20]
 const searchQuery = ref('')
 const activeFilter = ref('semua')
+const selectedRadius = ref<number | null>(null)
 
 const filteredItems = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase()
@@ -38,17 +40,25 @@ const filteredItems = computed(() => {
       (activeFilter.value === 'berikutnya' && item.dateISO > thisFriday) ||
       (activeFilter.value === 'tersedia' && item.status === 'Kupon Tersedia')
 
-    return matchesKeyword && matchesFilter
+    const matchesRadius =
+      selectedRadius.value === null ||
+      (typeof item.distance === 'number' && item.distance <= selectedRadius.value)
+
+    return matchesKeyword && matchesFilter && matchesRadius
   })
 })
 
 const hasActiveFilter = computed(
-  () => searchQuery.value.trim() !== '' || activeFilter.value !== 'semua',
+  () =>
+    searchQuery.value.trim() !== '' ||
+    activeFilter.value !== 'semua' ||
+    selectedRadius.value !== null,
 )
 
 function resetFilters() {
   searchQuery.value = ''
   activeFilter.value = 'semua'
+  selectedRadius.value = null
 }
 </script>
 
@@ -76,6 +86,25 @@ function resetFilters() {
           @click="resetFilters"
         >
           Reset filter
+        </button>
+      </div>
+
+      <div
+        class="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Filter radius jarak Jumat Berkah"
+      >
+        <span class="text-xs font-medium text-text-muted">Radius:</span>
+        <button
+          v-for="radius in radiusOptions"
+          :key="radius ?? 'semua'"
+          type="button"
+          class="chip"
+          :class="selectedRadius === radius && 'chip-active'"
+          :aria-pressed="selectedRadius === radius"
+          @click="selectedRadius = radius"
+        >
+          {{ radius === null ? 'Semua' : `${radius} km` }}
         </button>
       </div>
     </div>

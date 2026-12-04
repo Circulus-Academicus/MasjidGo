@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppImage from '@/components/ui/AppImage.vue'
 import type { JumatBerkah } from '@/types/jamaah'
-import { clampPercent } from '@/utils/format'
+import { clampPercent, formatDistance } from '@/utils/format'
 
 defineProps<{
   item: JumatBerkah
@@ -24,10 +24,20 @@ defineProps<{
         image-class="group-hover:scale-[1.02]"
       />
 
-      <span class="badge absolute top-3 left-3 bg-surface/95 text-secondary shadow-sm backdrop-blur">
-        <AppIcon name="heart" :size="12" />
-        Jumat Berkah
-      </span>
+      <div class="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        <span class="badge bg-surface/95 text-secondary shadow-sm backdrop-blur">
+          <AppIcon name="heart" :size="12" />
+          Jumat Berkah
+        </span>
+
+        <span
+          v-if="typeof item.distance === 'number'"
+          class="badge ml-auto bg-text/75 text-white shadow-sm backdrop-blur"
+        >
+          <AppIcon name="mapPin" :size="12" />
+          {{ formatDistance(item.distance) }}
+        </span>
+      </div>
     </div>
 
     <div class="flex flex-1 flex-col p-4 sm:p-5">

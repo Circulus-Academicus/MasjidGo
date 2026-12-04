@@ -55,13 +55,13 @@ onBeforeUnmount(() => {
         <div class="min-w-0">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 ring-1 ring-white/15 transition hover:bg-white/20"
+            class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white/95 ring-1 ring-white/20 transition hover:bg-white/25"
             aria-label="Ubah lokasi kota"
             @click="location.openPicker()"
           >
-            <AppIcon name="mapPin" :size="13" />
-            <span>{{ city }}</span>
-            <AppIcon name="chevronDown" :size="12" class="text-white/75" />
+            <AppIcon name="mapPin" :size="13" class="shrink-0" />
+            <span class="truncate">{{ location.isLocating ? 'Mendeteksi...' : city }}</span>
+            <AppIcon name="chevronDown" :size="12" class="shrink-0 text-white/75" />
           </button>
 
           <p class="mt-2.5 text-[11px] font-semibold tracking-wide text-white/70 uppercase">
