@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import AppIcon from '@/components/ui/AppIcon.vue'
 
-defineProps<{
+const props = defineProps<{
   description: string
   fullDescription: string
   facilities: string[]
@@ -11,6 +13,12 @@ defineProps<{
 const emit = defineEmits<{
   toggle: []
 }>()
+
+const hasMoreDescription = computed(() => {
+  const shortText = props.description?.trim() ?? ''
+  const fullText = props.fullDescription?.trim() ?? ''
+  return fullText.length > shortText.length
+})
 </script>
 
 <template>
@@ -21,7 +29,7 @@ const emit = defineEmits<{
       {{ isExpanded ? fullDescription : description }}
     </p>
 
-    <button type="button" class="link-more" @click="emit('toggle')">
+    <button v-if="hasMoreDescription" type="button" class="link-more" @click="emit('toggle')">
       {{ isExpanded ? 'Tampilkan lebih sedikit' : 'Selengkapnya' }}
       <AppIcon
         name="chevronDown"

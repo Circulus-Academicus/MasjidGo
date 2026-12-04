@@ -53,20 +53,20 @@ defineProps<{
         {{ kajian.title }}
       </h3>
 
-      <!-- Pemateri, Masjid, & Waktu 1 Baris -->
-      <div class="mt-2 space-y-1.5">
-        <p class="flex items-center gap-1.5 text-sm text-text-secondary">
-          <AppIcon name="user" :size="15" class="shrink-0 text-text-muted" />
+      <!-- Pemateri, Masjid/Alamat, & Waktu (Konsisten) -->
+      <div class="mt-2.5 space-y-1.5 text-xs text-text-secondary">
+        <p class="flex items-center gap-2">
+          <AppIcon name="user" :size="14" class="shrink-0 text-text-muted" />
           <span class="min-w-0 truncate">{{ kajian.speaker }}</span>
         </p>
 
-        <p class="flex items-center gap-1.5 text-xs text-text-muted">
-          <AppIcon name="mosque" :size="14" class="shrink-0" />
+        <p class="flex items-center gap-2">
+          <AppIcon name="mosque" :size="14" class="shrink-0 text-text-muted" />
           <span class="min-w-0 truncate">{{ kajian.mosque }}</span>
         </p>
 
-        <p class="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-          <AppIcon name="calendar" :size="14" class="shrink-0 text-primary" />
+        <p class="flex items-center gap-2">
+          <AppIcon name="calendar" :size="14" class="shrink-0 text-text-muted" />
           <span class="min-w-0 truncate">{{ kajian.date }} • {{ kajian.time }}</span>
         </p>
       </div>

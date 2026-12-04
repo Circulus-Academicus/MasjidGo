@@ -2,45 +2,44 @@
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
-
-const footerLinks = [
-  { to: '/about', label: 'Tentang' },
-  { to: '/jelajahi', label: 'Jelajahi' },
-  { to: '/tiket', label: 'Tiket' },
-  { to: '/donasi', label: 'Donasi' },
-  { to: '/masuk', label: 'Masuk' },
-]
 </script>
 
 <template>
-  <footer class="border-t border-border bg-surface">
+  <footer class="bg-primary-dark text-white">
     <div
-      class="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6 pb-24 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:pb-6"
+      class="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 py-8 pb-28 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-8 lg:pb-8"
     >
-      <RouterLink to="/" class="flex items-center gap-2 text-sm font-bold text-text">
-        <span
-          class="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-primary"
-        >
-          <AppIcon name="mosque" :size="16" />
-        </span>
-        MasjidGo
-      </RouterLink>
+      <!-- Identitas Utama MasjidGo -->
+      <div class="max-w-md space-y-2.5">
+        <RouterLink to="/" class="inline-flex items-center gap-2.5 text-lg font-bold text-white">
+          <span
+            class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white shadow-xs"
+          >
+            <AppIcon name="mosque" :size="20" />
+          </span>
+          <span>MasjidGo</span>
+        </RouterLink>
 
-      <nav
-        class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-muted"
-        aria-label="Navigasi footer"
+        <p class="text-xs leading-relaxed text-white/80 sm:text-sm">
+          Platform digital untuk terhubung dengan jadwal kajian, kegiatan sosial, dan program infaq
+          masjid di sekitarmu.
+        </p>
+      </div>
+
+      <!-- Highlight Tombol Tentang & Copyright -->
+      <div
+        class="flex flex-col items-start gap-4 border-t border-white/15 pt-4 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-end lg:border-none lg:pt-0"
       >
         <RouterLink
-          v-for="link in footerLinks"
-          :key="link.to"
-          :to="link.to"
-          class="transition hover:text-primary"
+          to="/about"
+          class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-primary-dark shadow-sm transition hover:bg-white/90"
         >
-          {{ link.label }}
+          Tentang MasjidGo
+          <AppIcon name="arrowRight" :size="14" />
         </RouterLink>
-      </nav>
 
-      <p class="text-xs text-text-muted">© 2026 MasjidGo</p>
+        <p class="text-xs text-white/65">© 2026 MasjidGo. Semua hak dilindungi.</p>
+      </div>
     </div>
   </footer>
 </template>
