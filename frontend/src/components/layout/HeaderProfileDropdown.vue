@@ -30,8 +30,8 @@ const access = usePortalAccess()
 const portalLinks = computed(() => {
   const result: { to: string; label: string; icon: IconName }[] = []
 
-  if (access.value.takmir) result.push({ to: '/takmir/ringkasan', label: 'Portal Takmir', icon: 'home' })
-  if (access.value.admin) result.push({ to: '/admin/dashboard', label: 'Portal Admin', icon: 'compass' })
+  if (access.value.admin) result.push({ to: '/admin/dashboard', label: 'Dashboard Admin', icon: 'compass' })
+  if (access.value.takmir) result.push({ to: '/takmir/ringkasan', label: 'Dashboard Takmir', icon: 'home' })
 
   return result
 })

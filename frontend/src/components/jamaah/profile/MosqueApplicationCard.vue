@@ -78,15 +78,14 @@ const statusNote: Record<MosqueApplicationStatus, string> = {
           <AppIcon name="external" :size="15" />
         </a>
 
-        <button
+        <RouterLink
           v-else
-          type="button"
-          class="btn btn-outline btn-md"
-          disabled
-          title="Alamat dashboard takmir belum diatur (VITE_TAKMIR_URL)."
+          to="/takmir/ringkasan"
+          class="btn btn-primary btn-md bg-primary-dark hover:bg-primary-hover"
         >
-          Dashboard takmir belum tersedia
-        </button>
+          Buka dashboard takmir
+          <AppIcon name="arrowRight" :size="15" />
+        </RouterLink>
       </template>
 
       <RouterLink

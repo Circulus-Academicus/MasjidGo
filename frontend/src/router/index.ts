@@ -168,6 +168,13 @@ const router = createRouter({
   ],
 })
 
+// Pastikan state auth terbaru (termasuk systemRole & mosques) sudah tersinkronisasi
+// sebelum penjaga rute portal dan rute jamaah dijalankan.
+router.beforeEach(async () => {
+  const auth = useAuthStore()
+  await auth.ensureHydrated()
+})
+
 installPortalGuards(router)
 
 // Tamu hanya boleh membuka fitur umum (beranda, jelajahi masjid, kiblat, dzikir).

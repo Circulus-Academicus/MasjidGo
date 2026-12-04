@@ -2,6 +2,7 @@ import { apiClient } from '@/services/apiClient'
 import type {
   ApiAuthResponse,
   ApiMessageResponse,
+  ApiMosqueMember,
   ApiRegisterResponse,
   ApiUser,
 } from '@/services/apiTypes'
@@ -103,6 +104,10 @@ export async function resendVerificationRequest(
 
 export async function fetchProfileRequest(): Promise<ServiceResult<ApiUser>> {
   return apiClient.get<ApiUser>('/me')
+}
+
+export async function fetchMyMosquesRequest(): Promise<ServiceResult<ApiMosqueMember[] | null>> {
+  return apiClient.get<ApiMosqueMember[] | null>('/me/mosques')
 }
 
 export async function updateProfileRequest(patch: {

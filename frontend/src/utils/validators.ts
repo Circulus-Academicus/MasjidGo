@@ -10,7 +10,15 @@ export function isValidNewPassword(value: string): boolean {
   return value.length >= MIN_PASSWORD_LENGTH
 }
 
-const AUTH_PATHS = ['/masuk', '/login', '/daftar', '/register', '/lupa-password', '/reset-password']
+const AUTH_PATHS = [
+  '/masuk',
+  '/login',
+  '/portal/masuk',
+  '/daftar',
+  '/register',
+  '/lupa-password',
+  '/reset-password',
+]
 
 /**
  * Tujuan kembali setelah masuk. Hanya jalur internal yang diterima agar
