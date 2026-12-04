@@ -3,6 +3,7 @@ import type {
   ApiEvent,
   ApiEventRegistration,
   ApiMosque,
+  ApiMosqueMember,
   ApiNotification,
   ApiUser,
   ApiVoucherCampaign,
@@ -10,6 +11,7 @@ import type {
 } from '@/services/apiTypes'
 import type {
   Donation,
+  JamaahMosqueMembership,
   JamaahProfile,
   JumatBerkahSeed,
   KajianSeed,
@@ -107,6 +109,34 @@ export function cityFromAddress(address: string): string {
   return parts.at(-1) ?? address
 }
 
+function mapSystemRole(role: string | undefined): JamaahProfile['systemRole'] {
+  const normalized = role?.trim().toLowerCase()
+  if (normalized === 'admin' || normalized === 'system' || normalized === 'jamaah') {
+    return normalized
+  }
+
+  return 'jamaah'
+}
+
+function mapMemberRole(role: string | undefined): JamaahMosqueMembership['role'] {
+  const normalized = role?.trim().toLowerCase()
+  if (normalized === 'owner' || normalized === 'treasurer' || normalized === 'committee') {
+    return normalized
+  }
+
+  return 'committee'
+}
+
+export function mapApiMosqueMembers(
+  members: ApiMosqueMember[] | null | undefined,
+): JamaahMosqueMembership[] {
+  return (members ?? []).map((member) => ({
+    id: member.mosque?.id ?? member.mosque_id,
+    name: member.mosque?.name ?? 'Masjid',
+    role: mapMemberRole(member.member_role),
+  }))
+}
+
 export function mapApiUser(user: ApiUser): JamaahProfile {
   const joinedAt = new Intl.DateTimeFormat('id-ID', {
     timeZone: JAKARTA_TIME_ZONE,
@@ -115,12 +145,14 @@ export function mapApiUser(user: ApiUser): JamaahProfile {
   }).format(new Date(user.created_at))
 
   return {
+    id: user.id,
     name: user.name,
     email: user.email ?? '',
     phone: user.phone,
     city: '',
     joinedAt,
     avatarUrl: user.avatar_url ?? undefined,
+    systemRole: mapSystemRole(user.system_role),
     stats: { kajian: 0, tiket: 0, donasi: 0 },
   }
 }

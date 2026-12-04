@@ -11,6 +11,7 @@ import {
 import type { ApiRegisterResponse } from '@/services/apiTypes'
 import {
   changePasswordRequest,
+  fetchMyMosquesRequest,
   fetchProfileRequest,
   forgotPasswordRequest,
   loginRequest,
@@ -21,7 +22,7 @@ import {
   updateProfileRequest,
   verifyEmailRequest,
 } from '@/services/authService'
-import { mapApiUser } from '@/services/mappers'
+import { mapApiMosqueMembers, mapApiUser } from '@/services/mappers'
 import { broadcastLogout } from '@/services/sessionSync'
 import type { ServiceResult } from '@/services/shared'
 import type { JamaahProfile } from '@/types/jamaah'
@@ -102,6 +103,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const user = ref<JamaahProfile | null>(saved?.user ?? null)
   const remember = ref(saved?.remember ?? true)
+  let hasHydrated = false
+  let hydratePromise: Promise<void> | null = null
 
   const isLoggedIn = computed(() => user.value !== null)
 
@@ -140,7 +143,18 @@ export const useAuthStore = defineStore('auth', () => {
       rememberMe,
     )
 
-    return { ok: true, data: mapped }
+    const mosquesResult = await fetchMyMosquesRequest()
+    if (mosquesResult.ok && user.value) {
+      user.value = {
+        ...user.value,
+        mosques: mapApiMosqueMembers(mosquesResult.data),
+      }
+      writeSession(user.value, remember.value)
+    }
+
+    hasHydrated = true
+
+    return { ok: true, data: user.value ?? mapped }
   }
 
   /**
@@ -168,21 +182,28 @@ export const useAuthStore = defineStore('auth', () => {
     return resendVerificationRequest(email, captchaToken)
   }
 
-  /** Muat ulang profil dari server (dipanggil setelah halaman dimuat). */
+  /** Muat ulang profil dan keanggotaan masjid dari server. */
   async function hydrate(): Promise<void> {
-    if (!user.value) return
+    if (!user.value && !getStoredAccessToken()) {
+      hasHydrated = true
+      return
+    }
 
     // Sesi lama tanpa token (mis. dari versi dummy) tidak bisa dipakai lagi.
     if (!getStoredAccessToken()) {
       user.value = null
       clearSession()
       clearStoredTokens()
+      hasHydrated = true
       return
     }
 
-    const result = await fetchProfileRequest()
+    const [profileResult, mosquesResult] = await Promise.all([
+      fetchProfileRequest(),
+      fetchMyMosquesRequest(),
+    ])
 
-    if (!result.ok) {
+    if (!profileResult.ok) {
       // Token refresh juga gagal: paksa keluar agar UI tidak menampilkan sesi palsu.
       if (!getStoredAccessToken()) {
         user.value = null
@@ -190,10 +211,11 @@ export const useAuthStore = defineStore('auth', () => {
         clearStoredTokens()
       }
 
+      hasHydrated = true
       return
     }
 
-    const mapped = mapApiUser(result.data)
+    const mapped = mapApiUser(profileResult.data)
     const previous = user.value
 
     user.value = {
@@ -201,10 +223,25 @@ export const useAuthStore = defineStore('auth', () => {
       phone: previous?.phone ?? mapped.phone,
       city: previous?.city ?? '',
       avatarUrl: mapped.avatarUrl || previous?.avatarUrl,
+      mosques: mosquesResult.ok
+        ? mapApiMosqueMembers(mosquesResult.data)
+        : (previous?.mosques ?? []),
       stats: previous?.stats ?? mapped.stats,
     }
 
     writeSession(user.value, remember.value)
+    hasHydrated = true
+  }
+
+  /** Pastikan sesi sudah disinkronkan dengan server minimal sekali saat aplikasi dimuat. */
+  async function ensureHydrated(): Promise<void> {
+    if (hasHydrated) return
+    if (!hydratePromise) {
+      hydratePromise = hydrate().finally(() => {
+        hydratePromise = null
+      })
+    }
+    await hydratePromise
   }
 
   /** Nama alternatif untuk memuat ulang profil dari server. */
@@ -221,6 +258,7 @@ export const useAuthStore = defineStore('auth', () => {
     const refreshToken = getStoredRefreshToken()
 
     user.value = null
+    hasHydrated = false
     clearSession()
     clearStoredTokens()
 
@@ -299,6 +337,7 @@ export const useAuthStore = defineStore('auth', () => {
     verifyEmail,
     resendVerification,
     hydrate,
+    ensureHydrated,
     refreshProfile,
     logout,
     updateProfile,

@@ -8,6 +8,7 @@ import PasswordInput from '@/components/layout/PasswordInput.vue'
 import RecaptchaField from '@/components/layout/RecaptchaField.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useToast } from '@/composables/useToast'
+import { portalAccessOf } from '@/portal/access'
 import { useAuthStore } from '@/stores/auth'
 import { getSafeRedirect, isValidEmail } from '@/utils/validators'
 
@@ -72,8 +73,14 @@ async function submitLogin() {
     return
   }
 
+  const access = portalAccessOf(result.data)
+  const explicitRedirect = getSafeRedirect(route.query.redirect, '')
+  const target =
+    explicitRedirect ||
+    (access.admin ? '/admin/dashboard' : access.takmir ? '/takmir/ringkasan' : '/')
+
   show('Masuk berhasil. Selamat datang kembali!', 'success')
-  router.push(redirectTo.value)
+  await router.push(target)
 }
 </script>
 

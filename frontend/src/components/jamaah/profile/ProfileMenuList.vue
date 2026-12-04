@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
 import type { IconName } from '@/components/ui/icons'
+import { usePortalAccess } from '@/portal/access'
 
 export type SettingKey = 'edit' | 'sandi' | 'notifikasi' | 'bantuan'
 
@@ -10,6 +12,32 @@ defineEmits<{
   select: [key: SettingKey]
   logout: []
 }>()
+
+const access = usePortalAccess()
+
+const portalLinks = computed(() => {
+  const result: { to: string; label: string; description: string; icon: IconName }[] = []
+
+  if (access.value.admin) {
+    result.push({
+      to: '/admin/dashboard',
+      label: 'Dashboard Admin',
+      description: 'Kelola verifikasi KYC, masjid, dan moderasi platform',
+      icon: 'compass',
+    })
+  }
+
+  if (access.value.takmir) {
+    result.push({
+      to: '/takmir/ringkasan',
+      label: 'Dashboard Takmir',
+      description: 'Kelola masjid, kajian, Jumat Berkah, dan kas takmir',
+      icon: 'home',
+    })
+  }
+
+  return result
+})
 
 const menuItems: { key: SettingKey; label: string; description: string; icon: IconName }[] = [
   { key: 'edit', label: 'Edit profil', description: 'Perbarui nama, kontak, dan lokasi', icon: 'user' },
@@ -21,6 +49,41 @@ const menuItems: { key: SettingKey; label: string; description: string; icon: Ic
 
 <template>
   <div class="space-y-5">
+    <section v-if="portalLinks.length" class="card overflow-hidden border-primary-muted">
+      <div class="border-b border-border bg-primary-soft/55 px-5 py-3.5">
+        <p class="text-[11px] font-bold tracking-[0.14em] text-primary-dark uppercase">
+          Portal pengelolaan
+        </p>
+      </div>
+
+      <RouterLink
+        v-for="(link, idx) in portalLinks"
+        :key="link.to"
+        :to="link.to"
+        class="group flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-primary-soft/40"
+        :class="{ 'border-b border-border': idx < portalLinks.length - 1 }"
+      >
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-dark text-white transition group-hover:bg-primary-hover"
+        >
+          <AppIcon :name="link.icon" :size="17" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-bold text-text group-hover:text-primary-dark">
+            {{ link.label }}
+          </span>
+          <span class="block truncate text-xs text-text-muted">
+            {{ link.description }}
+          </span>
+        </span>
+        <AppIcon
+          name="chevronRight"
+          :size="16"
+          class="text-text-muted transition group-hover:translate-x-0.5 group-hover:text-primary-dark"
+        />
+      </RouterLink>
+    </section>
+
     <section class="card overflow-hidden">
       <div class="border-b border-border bg-primary-soft/40 px-5 py-3.5">
         <p class="text-[11px] font-bold tracking-[0.14em] text-primary-dark uppercase">
