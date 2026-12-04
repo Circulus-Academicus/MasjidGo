@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { authMosqueImage } from '@/mocks/mosques'
 import { useLocationStore } from '@/stores/location'
 import { usePrayerStore } from '@/stores/prayer'
 import { formatCountdown, formatFullDate, getPrayerState } from '@/utils/format'
@@ -41,15 +40,8 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    class="relative overflow-hidden rounded-xl bg-primary-dark bg-cover bg-center p-4 text-white shadow-card sm:p-5"
-    :style="{ backgroundImage: `url(${authMosqueImage})` }"
+    class="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-950 via-primary-dark to-primary p-4 text-white shadow-card sm:p-5"
   >
-    <!-- Overlay supaya teks tetap jelas terbaca -->
-    <div
-      aria-hidden="true"
-      class="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-primary-dark/80 to-primary-dark/65"
-    ></div>
-
     <div class="relative z-10">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
@@ -77,7 +69,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <div class="rounded-lg bg-white/10 px-3.5 py-2.5 text-right backdrop-blur-xs ring-1 ring-white/15">
+        <div class="rounded-lg bg-white/10 px-3.5 py-2.5 text-right ring-1 ring-white/15">
           <p class="text-[10px] font-medium tracking-wide text-white/70 uppercase">
             Menuju salat
           </p>
@@ -95,7 +87,7 @@ onBeforeUnmount(() => {
           :class="
             isNextPrayer(prayer.name)
               ? 'bg-white text-primary-dark shadow-sm'
-              : 'bg-black/25 text-white backdrop-blur-xs'
+              : 'bg-white/10 text-white ring-1 ring-white/10'
           "
         >
           <p
@@ -115,20 +107,22 @@ onBeforeUnmount(() => {
       </p>
 
       <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-        <RouterLink to="/kiblat" 
-        class="btn btn-sm flex-1 border border-white/30 bg-black/20 text-white transition-colors hover:bg-white/15">
+        <RouterLink
+          to="/kiblat"
+          class="btn btn-sm flex-1 border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
+        >
           <AppIcon name="compass" :size="15" />
           Kompas Kiblat
         </RouterLink>
 
         <RouterLink
           to="/dzikir"
-          class="btn btn-sm flex-1 border border-white/30 bg-black/20 text-white transition-colors hover:bg-white/15"
+          class="btn btn-sm flex-1 border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
         >
           <AppIcon name="moon" :size="15" />
           Dzikir & Tasbih
         </RouterLink>
       </div>
-      </div>
+    </div>
   </section>
 </template>

@@ -145,13 +145,16 @@ function selectFilter(value: string) {
           </div>
         </template>
 
-        <SegmentedTabs
-          :model-value="activeFilter"
-          tone="onDark"
-          :options="tabs"
-          aria-label="Filter riwayat donasi"
-          @update:model-value="selectFilter"
-        />
+        <div class="-mx-1 max-w-full overflow-x-auto px-1 pb-1">
+          <SegmentedTabs
+            class="w-max min-w-full sm:w-auto"
+            :model-value="activeFilter"
+            tone="onDark"
+            :options="tabs"
+            aria-label="Filter riwayat donasi"
+            @update:model-value="selectFilter"
+          />
+        </div>
       </PageBanner>
 
       <section class="space-y-4">
