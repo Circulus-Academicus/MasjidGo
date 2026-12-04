@@ -26,17 +26,19 @@ const nearbyMosques = computed(() =>
   <section class="space-y-4">
     <SectionHeader
       title="Masjid terdekat"
-      description="Masjid di sekitar lokasimu."
       link-to="/jelajahi"
       link-label="Jelajahi semua"
     />
 
-    <div class="flex flex-wrap items-center gap-2">
+    <!-- [SCROLL SAMPING FILTER] overflow-x-auto untuk geser horizontal + menyembunyikan scrollbar -->
+    <div
+      class="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
       <button
         v-for="radius in radiusOptions"
         :key="radius"
         type="button"
-        class="chip"
+        class="chip shrink-0 whitespace-nowrap"
         :class="selectedRadius === radius && 'chip-active'"
         :aria-pressed="selectedRadius === radius"
         @click="selectedRadius = radius"
@@ -50,8 +52,22 @@ const nearbyMosques = computed(() =>
         <SkeletonGrid />
       </template>
 
-      <div v-if="nearbyMosques.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <MosqueCard v-for="mosque in nearbyMosques" :key="mosque.id" :mosque="mosque" />
+      <!-- [SCROLL SAMPING KARTU MOBILE]
+           - Di mobile (< sm): `flex overflow-x-auto snap-x snap-mandatory` bikin kartu digeser ke samping,
+             dan `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` menghilangkan garis bar di bawahnya.
+           - Di layar sm ke atas: otomatis kembali menjadi `sm:grid sm:grid-cols-2 lg:grid-cols-3`. -->
+      <div
+        v-if="nearbyMosques.length"
+        class="-mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3"
+      >
+        <!-- [LEBAR KARTU SAAT SCROLL] `w-[272px] shrink-0 snap-start` mencegah kartu menyempit & mengunci posisi geser di mobile -->
+        <div
+          v-for="mosque in nearbyMosques"
+          :key="mosque.id"
+          class="w-[272px] shrink-0 snap-start sm:w-auto"
+        >
+          <MosqueCard :mosque="mosque" class="h-full" />
+        </div>
       </div>
 
       <EmptyState

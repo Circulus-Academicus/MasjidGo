@@ -43,11 +43,11 @@ onBeforeUnmount(() => {
     class="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-950 via-primary-dark to-primary p-4 text-white shadow-card sm:p-5"
   >
     <div class="relative z-10">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 flex-1">
           <button
             type="button"
-            class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white/95 ring-1 ring-white/20 transition hover:bg-white/25"
+            class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white/95 ring-1 ring-white/20 transition hover:bg-white/25"
             aria-label="Ubah lokasi kota"
             @click="location.openPicker()"
           >
@@ -64,16 +64,16 @@ onBeforeUnmount(() => {
             {{ prayerState.next?.name ?? 'Jadwal salat' }}
           </h2>
 
-          <p class="mt-0.5 text-xs text-white/80 sm:text-sm">
+          <p class="mt-0.5 text-xs leading-snug text-white/80 sm:text-sm">
             {{ prayerState.next?.time }} WIB · {{ todayLabel }}
           </p>
         </div>
 
-        <div class="rounded-lg bg-white/10 px-3.5 py-2.5 text-right ring-1 ring-white/15">
+        <div class="shrink-0 rounded-lg bg-white/10 px-3 py-2 text-right ring-1 ring-white/15 sm:px-3.5 sm:py-2.5">
           <p class="text-[10px] font-medium tracking-wide text-white/70 uppercase">
             Menuju salat
           </p>
-          <p class="mt-0.5 text-lg font-bold tabular-nums sm:text-xl">
+          <p class="mt-0.5 text-base font-bold tabular-nums sm:text-xl">
             {{ countdown }}
           </p>
         </div>
@@ -106,21 +106,21 @@ onBeforeUnmount(() => {
         Jadwal salat gagal dimuat. Buka halaman ini lagi untuk mencoba ulang.
       </p>
 
-      <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div class="mt-4 grid grid-cols-2 gap-2">
         <RouterLink
           to="/kiblat"
-          class="btn btn-sm flex-1 border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
+          class="btn btn-sm min-w-0 border border-white/25 bg-white/10 px-2.5 text-white transition-colors hover:bg-white/20"
         >
-          <AppIcon name="compass" :size="15" />
-          Kompas Kiblat
+          <AppIcon name="compass" :size="15" class="shrink-0" />
+          <span class="truncate">Kompas Kiblat</span>
         </RouterLink>
 
         <RouterLink
           to="/dzikir"
-          class="btn btn-sm flex-1 border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
+          class="btn btn-sm min-w-0 border border-white/25 bg-white/10 px-2.5 text-white transition-colors hover:bg-white/20"
         >
-          <AppIcon name="moon" :size="15" />
-          Dzikir & Tasbih
+          <AppIcon name="moon" :size="15" class="shrink-0" />
+          <span class="truncate">Dzikir & Tasbih</span>
         </RouterLink>
       </div>
     </div>

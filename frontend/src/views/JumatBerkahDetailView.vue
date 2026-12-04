@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonDetail from '@/components/ui/SkeletonDetail.vue'
 import type { IconName } from '@/components/ui/icons'
 import JumatBerkahDetailInfo from '@/components/jamaah/jumat/JumatBerkahDetailInfo.vue'
+import JumatBerkahGuide from '@/components/jamaah/jumat/JumatBerkahGuide.vue'
 import KajianDetailDescription from '@/components/jamaah/kajian/detail/KajianDetailDescription.vue'
 import KajianDetailHeader from '@/components/jamaah/kajian/detail/KajianDetailHeader.vue'
 import KajianDetailHero from '@/components/jamaah/kajian/detail/KajianDetailHero.vue'
@@ -197,6 +198,8 @@ function handleOpenMaps() {
                   <AppIcon :name="cta[ctaState].icon" :size="17" />
                   {{ cta[ctaState].label }}
                 </button>
+
+                  <JumatBerkahGuide :mosque-name="item.mosque" />
 
                 <p class="mt-2 hidden text-center text-[11px] text-text-muted lg:block">
                   Satu kupon untuk satu paket
