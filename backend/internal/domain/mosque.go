@@ -56,15 +56,18 @@ type MosqueMember struct {
 }
 
 type MosqueVerification struct {
-	ID            uuid.UUID          `json:"id"`
-	MosqueID      uuid.UUID          `json:"mosque_id"`
-	SkDocumentURL string             `json:"sk_document_url"`
-	DmiNumber     *string            `json:"dmi_number,omitempty"`
-	Status        VerificationStatus `json:"status"`
-	ReviewedBy    *uuid.UUID         `json:"reviewed_by,omitempty"`
-	ReviewNote    *string            `json:"review_note,omitempty"`
-	ReviewedAt    *time.Time         `json:"reviewed_at,omitempty"`
-	Mosque        *Mosque            `json:"mosque,omitempty"`
+	ID                  uuid.UUID          `json:"id"`
+	MosqueID            uuid.UUID          `json:"mosque_id"`
+	SkDocumentURL       string             `json:"sk_document_url"`
+	DocumentURL         string             `json:"document_url,omitempty"`
+	DocumentContentType string             `json:"document_content_type,omitempty"`
+	DocumentExt         string             `json:"document_ext,omitempty"`
+	DmiNumber           *string            `json:"dmi_number,omitempty"`
+	Status              VerificationStatus `json:"status"`
+	ReviewedBy          *uuid.UUID         `json:"reviewed_by,omitempty"`
+	ReviewNote          *string            `json:"review_note,omitempty"`
+	ReviewedAt          *time.Time         `json:"reviewed_at,omitempty"`
+	Mosque              *Mosque            `json:"mosque,omitempty"`
 }
 
 // DTOs

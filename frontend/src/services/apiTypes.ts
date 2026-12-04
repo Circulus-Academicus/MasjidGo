@@ -269,6 +269,9 @@ export interface ApiMosqueVerification {
   id: string
   mosque_id: string
   sk_document_url: string
+  document_url?: string
+  document_content_type?: string
+  document_ext?: string
   dmi_number?: string | null
   status: 'submitted' | 'approved' | 'rejected' | string
   reviewed_by?: string | null

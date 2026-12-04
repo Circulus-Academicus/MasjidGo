@@ -37,6 +37,9 @@ export type KycRow = {
   lng?: number
   qrisRef?: string
   skDocumentUrl?: string
+  documentUrl?: string
+  documentContentType?: string
+  documentExt?: string
   /** Diisi saat admin memutuskan. */
   decidedAt?: string
   note?: string
