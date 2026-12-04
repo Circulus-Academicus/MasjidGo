@@ -97,6 +97,12 @@ const router = createRouter({
       meta: { title: 'Profil Saya', requiresAuth: true },
     },
     {
+      path: '/profil/donasi',
+      name: 'riwayat-donasi',
+      component: () => import('../views/DonationHistoryView.vue'),
+      meta: { title: 'Riwayat Donasi', requiresAuth: true },
+    },
+    {
       path: '/profil/tiket',
       name: 'tiket-saya',
       component: () => import('../views/TiketSayaView.vue'),

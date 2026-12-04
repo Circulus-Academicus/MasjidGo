@@ -5,11 +5,13 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import type { IconName } from '@/components/ui/icons'
 import { usePortalAccess } from '@/portal/access'
+import { getInitials } from '@/utils/format'
 
 defineProps<{
   open: boolean
   name: string
   email: string
+  avatarUrl?: string
 }>()
 
 defineEmits<{
@@ -19,7 +21,8 @@ defineEmits<{
 const links: { to: string; label: string; icon: IconName }[] = [
   { to: '/profil', label: 'Profil saya', icon: 'user' },
   { to: '/profil/tiket', label: 'Tiket saya', icon: 'ticket' },
-  { to: '/donasi', label: 'Donasi', icon: 'wallet' },
+  { to: '/profil/donasi', label: 'Riwayat donasi', icon: 'wallet' },
+  { to: '/donasi', label: 'Program donasi', icon: 'heart' },
 ]
 
 // Tautan portal hanya muncul untuk akun yang punya peran (admin / takmir).
@@ -47,9 +50,23 @@ const portalLinks = computed(() => {
       v-if="open"
       class="absolute top-[calc(100%+0.75rem)] right-0 w-64 overflow-hidden rounded-xl border border-primary-muted/70 bg-surface shadow-pop"
     >
-      <div class="border-b border-border bg-primary-soft/45 px-4 py-3">
-        <p class="truncate text-sm font-bold text-text">{{ name }}</p>
-        <p class="truncate text-xs text-text-muted">{{ email }}</p>
+      <div class="flex items-center gap-3 border-b border-border bg-primary-soft/45 px-4 py-3">
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-dark text-sm font-bold text-white"
+        >
+          <img
+            v-if="avatarUrl"
+            :src="avatarUrl"
+            :alt="`Foto profil ${name}`"
+            class="h-full w-full object-cover"
+          />
+          <template v-else>{{ getInitials(name) }}</template>
+        </span>
+
+        <div class="min-w-0">
+          <p class="truncate text-sm font-bold text-text">{{ name }}</p>
+          <p class="truncate text-xs text-text-muted">{{ email }}</p>
+        </div>
       </div>
 
       <div class="p-1.5">

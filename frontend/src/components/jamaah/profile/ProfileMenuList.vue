@@ -29,6 +29,30 @@ const menuItems: { key: SettingKey; label: string; description: string; icon: Ic
       </div>
 
       <RouterLink
+        to="/profil/donasi"
+        class="group flex w-full items-center gap-3 border-b border-border px-5 py-4 text-left transition hover:bg-primary-soft/40"
+      >
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary-soft text-secondary transition group-hover:bg-secondary group-hover:text-white"
+        >
+          <AppIcon name="wallet" :size="17" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-semibold text-text group-hover:text-primary-dark">
+            Riwayat donasi
+          </span>
+          <span class="block truncate text-xs text-text-muted">
+            Status pembayaran dan program yang kamu dukung
+          </span>
+        </span>
+        <AppIcon
+          name="chevronRight"
+          :size="16"
+          class="text-text-muted transition group-hover:translate-x-0.5 group-hover:text-primary-dark"
+        />
+      </RouterLink>
+
+      <RouterLink
         to="/profil/tiket"
         class="group flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-primary-soft/40"
       >

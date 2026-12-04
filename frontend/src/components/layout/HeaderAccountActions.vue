@@ -73,9 +73,15 @@ function handleLogout() {
         @click="toggle('profile')"
       >
         <span
-          class="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary-dark ring-1 ring-primary-muted"
+          class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-primary-soft text-sm font-bold text-primary-dark ring-1 ring-primary-muted"
         >
-          {{ initials }}
+          <img
+            v-if="auth.profile.avatarUrl"
+            :src="auth.profile.avatarUrl"
+            :alt="`Foto profil ${auth.profile.name}`"
+            class="h-full w-full object-cover"
+          />
+          <template v-else>{{ initials }}</template>
         </span>
 
         <span class="hidden text-left leading-tight sm:block">
@@ -105,6 +111,7 @@ function handleLogout() {
         :open="openMenu === 'profile'"
         :name="auth.profile.name"
         :email="auth.profile.email"
+        :avatar-url="auth.profile.avatarUrl"
         @logout="handleLogout"
       />
     </template>
