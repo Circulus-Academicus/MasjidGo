@@ -29,12 +29,16 @@ const defaultFilters: FilterOption[] = [
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="ariaLabel ?? 'Filter kajian'">
+  <div
+    class="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    role="group"
+    :aria-label="ariaLabel ?? 'Filter kajian'"
+  >
     <button
       v-for="filter in options ?? defaultFilters"
       :key="filter.value"
       type="button"
-      class="chip"
+      class="chip shrink-0 whitespace-nowrap"
       :class="modelValue === filter.value && 'chip-active'"
       :aria-pressed="modelValue === filter.value"
       @click="emit('update:modelValue', filter.value)"

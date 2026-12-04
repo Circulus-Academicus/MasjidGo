@@ -7,10 +7,6 @@ import { formatDistance } from '@/utils/format'
 defineProps<{
   mosque: Mosque
 }>()
-
-const emit = defineEmits<{
-  openMaps: []
-}>()
 </script>
 
 <template>
@@ -19,49 +15,39 @@ const emit = defineEmits<{
       <AppImage
         :src="mosque.image"
         :alt="`Foto ${mosque.name}`"
-        wrapper-class="h-56 w-full sm:h-72"
+        wrapper-class="h-52 w-full sm:h-68"
         loading="eager"
       />
 
-      <div class="absolute inset-0 bg-gradient-to-t from-text/80 via-text/20 to-transparent" />
+      <div class="absolute inset-0 bg-gradient-to-t from-text/75 via-text/15 to-transparent" />
 
       <span
         v-if="mosque.verified"
-        class="absolute top-4 left-4 badge bg-surface/95 text-primary shadow-sm backdrop-blur"
+        class="badge bg-surface/95 text-primary shadow-sm backdrop-blur absolute top-3.5 left-3.5 sm:top-4 sm:left-4"
       >
         <AppIcon name="shieldCheck" :size="14" />
         Terverifikasi
       </span>
 
-      <div class="absolute inset-x-4 bottom-4 text-white sm:inset-x-6">
+      <div class="absolute inset-x-4 bottom-3.5 text-white sm:inset-x-6 sm:bottom-5">
         <h2 class="text-xl font-extrabold leading-tight sm:text-2xl">
           {{ mosque.name }}
         </h2>
-
-        <p class="mt-1.5 flex items-start gap-1.5 text-sm text-white/85">
-          <AppIcon name="mapPin" :size="15" class="mt-0.5 shrink-0" />
-          <span>{{ mosque.address }}</span>
-        </p>
       </div>
     </div>
 
-    <div class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-secondary">
-        <span class="flex items-center gap-1.5">
-          <AppIcon name="navigation" :size="15" class="text-primary" />
-          {{ formatDistance(mosque.distance) }} dari lokasimu
-        </span>
+    <div
+      class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-xs text-text-secondary sm:px-6 sm:py-4 sm:text-sm"
+    >
+      <span class="inline-flex items-center gap-1.5">
+        <AppIcon name="navigation" :size="14" class="shrink-0 text-primary" />
+        {{ formatDistance(mosque.distance) }} dari lokasimu
+      </span>
 
-        <span class="flex items-center gap-1.5">
-          <AppIcon name="mosque" :size="15" class="text-primary" />
-          {{ mosque.city }}
-        </span>
-      </div>
-
-      <button type="button" class="btn btn-primary btn-md shrink-0" @click="emit('openMaps')">
-        <AppIcon name="navigation" :size="16" />
-        Buka peta
-      </button>
+      <span class="inline-flex items-center gap-1.5">
+        <AppIcon name="mosque" :size="14" class="shrink-0 text-primary" />
+        {{ mosque.city }}
+      </span>
     </div>
   </section>
 </template>
