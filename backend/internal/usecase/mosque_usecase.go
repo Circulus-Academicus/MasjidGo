@@ -115,6 +115,20 @@ func (u *MosqueUsecase) UpdateMosque(ctx context.Context, id uuid.UUID, req *dom
 	return mosque, nil
 }
 
+func (u *MosqueUsecase) UpdateCoverImage(ctx context.Context, id uuid.UUID, coverImageURL string) (*domain.Mosque, error) {
+	mosque, err := u.mosqueRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := u.mosqueRepo.UpdateCoverImage(ctx, id, coverImageURL); err != nil {
+		return nil, err
+	}
+
+	mosque.CoverImageURL = &coverImageURL
+	return mosque, nil
+}
+
 func (u *MosqueUsecase) ListMosques(ctx context.Context, filter domain.MosqueFilter) ([]domain.Mosque, error) {
 	return u.mosqueRepo.List(ctx, filter)
 }

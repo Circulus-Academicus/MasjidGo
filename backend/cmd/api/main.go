@@ -226,6 +226,7 @@ func main() {
 	mosques.Post("/upload", mosqueHandler.UploadFile)
 	mosques.Post("/", mosqueHandler.CreateMosque)
 	mosques.Patch("/:id", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer), mosqueHandler.UpdateMosque)
+	mosques.Post("/:id/cover", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner, domain.MemberRoleTreasurer, domain.MemberRoleCommittee), mosqueHandler.UploadCover)
 
 	// Verification KYC (Takmir)
 	mosques.Post("/:id/verification", middleware.RequireMosqueRole(mosqueRepo, domain.MemberRoleOwner), mosqueHandler.SubmitVerification)

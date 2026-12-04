@@ -172,6 +172,84 @@ func (h *MosqueHandler) CreateMosque(c *fiber.Ctx) error {
 	return response.Created(c, mosque)
 }
 
+func (h *MosqueHandler) resolveCoverImageURL(ctx context.Context, m *domain.Mosque) {
+	if m == nil || m.CoverImageURL == nil || *m.CoverImageURL == "" {
+		return
+	}
+	raw := *m.CoverImageURL
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		return
+	}
+	if h.store.IsS3() {
+		if presigned, err := h.store.PresignGetURL(ctx, raw, 1*time.Hour); err == nil && presigned != "" {
+			m.CoverImageURL = &presigned
+		}
+		return
+	}
+	if !strings.HasPrefix(raw, "/uploads/") {
+		localURL := "/uploads/" + strings.TrimPrefix(raw, "/")
+		m.CoverImageURL = &localURL
+	}
+}
+
+// UploadCover handles multipart/form-data cover image upload for a mosque (JPG/PNG/WebP max 5MB).
+func (h *MosqueHandler) UploadCover(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		fileHeader, err = c.FormFile("cover")
+	}
+	if err != nil {
+		fileHeader, err = c.FormFile("image")
+	}
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Berkas foto wajib diunggah pada field 'file'")
+	}
+
+	if fileHeader.Size > 5*1024*1024 {
+		return response.Error(c, fiber.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran foto maksimal 5 MB")
+	}
+
+	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
+	var contentType string
+	switch ext {
+	case ".jpg", ".jpeg":
+		contentType = "image/jpeg"
+	case ".png":
+		contentType = "image/png"
+	case ".webp":
+		contentType = "image/webp"
+	default:
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_FILE_TYPE", "Format foto harus JPG, PNG, atau WebP")
+	}
+
+	f, err := fileHeader.Open()
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal membaca berkas unggahan: "+err.Error())
+	}
+	defer f.Close()
+
+	fileName := fmt.Sprintf("cover_%d%s", time.Now().UnixNano(), ext)
+	relPath := filepath.ToSlash(filepath.Join("public", "mosques", id.String(), fileName))
+
+	storedPath, err := h.store.Upload(c.Context(), relPath, f, fileHeader.Size, contentType)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal mengunggah foto sampul masjid: "+err.Error())
+	}
+
+	mosque, err := h.mosqueUc.UpdateCoverImage(c.Context(), id, storedPath)
+	if err != nil {
+		return err
+	}
+
+	h.resolveCoverImageURL(c.Context(), mosque)
+	return response.OK(c, mosque)
+}
+
 func (h *MosqueHandler) GetMosque(c *fiber.Ctx) error {
 	idStr := c.Params("id")
 	id, err := uuid.Parse(idStr)
@@ -184,6 +262,7 @@ func (h *MosqueHandler) GetMosque(c *fiber.Ctx) error {
 		return err
 	}
 
+	h.resolveCoverImageURL(c.Context(), mosque)
 	return response.OK(c, mosque)
 }
 
@@ -237,6 +316,10 @@ func (h *MosqueHandler) ListMosques(c *fiber.Ctx) error {
 	mosques, err := h.mosqueUc.ListMosques(c.Context(), filter)
 	if err != nil {
 		return err
+	}
+
+	for i := range mosques {
+		h.resolveCoverImageURL(c.Context(), &mosques[i])
 	}
 
 	return response.OK(c, mosques)

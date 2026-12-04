@@ -15,11 +15,12 @@ const go = (label: string) => {
   const target = tkPages[label]
   if (target) router.push(target)
 }
-const items: [string, IconName][] = [
-  ['Petugas', 'users'],
-  ['Panitia', 'user'],
-  ['Donasi', 'heart'],
-  ['Pengaturan', 'settings'],
+const items: [string, IconName, string][] = [
+  ['Jumat Berkah', 'utensils', 'Program & kupon makanan Jumat'],
+  ['Donasi', 'heart', 'Kelola kampanye donasi'],
+  ['Petugas', 'users', 'Kelola jadwal petugas sholat'],
+  ['Panitia', 'user', 'Akses pengurus masjid'],
+  ['Pengaturan', 'settings', 'Kelola akun & pengaturan'],
 ]
 const states = [
   ['ready', 'Normal'],
@@ -46,9 +47,7 @@ const logout = () => {
       <div class="icon-round"><TkIcon :name="it[1]" /></div>
       <div>
         <b>{{ it[0] }}</b
-        ><span>{{
-          it[0] === 'Panitia' ? 'Akses pengurus masjid' : 'Kelola ' + it[0].toLowerCase()
-        }}</span>
+        ><span>{{ it[2] }}</span>
       </div>
       <TkIcon name="chevron" />
     </TkCard>

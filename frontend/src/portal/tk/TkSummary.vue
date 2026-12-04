@@ -3,7 +3,17 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { usePortalIdentity } from '../identity'
-import { campaigns, events, ledger, ledgerSummary, roster, swaps, tk, tkPages } from '../tkStore'
+import {
+  campaigns,
+  events,
+  jumatPrograms,
+  ledger,
+  ledgerSummary,
+  roster,
+  swaps,
+  tk,
+  tkPages,
+} from '../tkStore'
 import { fmtDate, rupiah } from './format'
 import TkCard from './TkCard.vue'
 import TkEmpty from './TkEmpty.vue'
@@ -96,6 +106,14 @@ const taskText = computed(() =>
     .join(' dan '),
 )
 const openTask = () => go(tk.kycStatus === 'approved' ? 'Petugas' : 'KYC')
+const activeJumat = computed(
+  () => jumatPrograms.find((j) => j.status === 'Berjalan') ?? jumatPrograms[0],
+)
+const jumatSub = computed(() =>
+  activeJumat.value
+    ? `${activeJumat.value.title} · ${activeJumat.value.claimed}/${activeJumat.value.quota} kupon diklaim`
+    : 'Kelola program & kupon makanan Jumat Berkah',
+)
 </script>
 
 <template>
@@ -117,6 +135,21 @@ const openTask = () => go(tk.kycStatus === 'approved' ? 'Petugas' : 'KYC')
     </div>
     <TkIcon name="chevron" />
   </div>
+  <TkCard
+    class="quick-action-card"
+    role="button"
+    tabindex="0"
+    @click="go('Jumat Berkah')"
+    @keydown.enter="go('Jumat Berkah')"
+  >
+    <div class="icon-round"><TkIcon name="utensils" /></div>
+    <div class="quick-action-body">
+      <span class="eyebrow">Pintasan Cepat</span>
+      <b>Jumat Berkah</b>
+      <span>{{ jumatSub }}</span>
+    </div>
+    <span class="quick-action-cta">Kelola <TkIcon name="arrow" :size="16" /></span>
+  </TkCard>
   <div class="metric-grid">
     <TkCard
       v-for="c in cards"

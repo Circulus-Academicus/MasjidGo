@@ -94,7 +94,7 @@ func AutoMigrate(ctx context.Context, pool *pgxpool.Pool) error {
 		log.Printf("Successfully applied migration: %s", file)
 	}
 
-	// 5. Guaranteed idempotent schema guard for standalone voucher campaigns
+	// 5. Guaranteed idempotent schema guard for standalone voucher campaigns and mosque cover image
 	guardQuery := `
 		DO $$
 		BEGIN
@@ -106,6 +106,13 @@ func AutoMigrate(ctx context.Context, pool *pgxpool.Pool) error {
 				ALTER TABLE voucher_campaigns ADD COLUMN IF NOT EXISTS mosque_id uuid REFERENCES mosques(id);
 				ALTER TABLE voucher_campaigns ADD COLUMN IF NOT EXISTS title varchar(200) NOT NULL DEFAULT 'Kupon Konsumsi Jumat Berkah';
 				ALTER TABLE voucher_campaigns DROP CONSTRAINT IF EXISTS voucher_campaigns_event_id_key;
+			END IF;
+
+			IF EXISTS (
+				SELECT FROM information_schema.tables 
+				WHERE table_schema = 'public' AND table_name = 'mosques'
+			) THEN
+				ALTER TABLE mosques ADD COLUMN IF NOT EXISTS cover_image_url text;
 			END IF;
 		END $$;
 	`
