@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppImage from '@/components/ui/AppImage.vue'
 import type { Kajian } from '@/types/jamaah'
-import { clampPercent } from '@/utils/format'
+import { clampPercent, formatDistance } from '@/utils/format'
 
 defineProps<{
   kajian: Kajian
@@ -29,10 +29,20 @@ defineProps<{
           {{ kajian.category }}
         </span>
 
-        <span v-if="kajian.isOnline" class="badge badge-info bg-surface/95 shadow-sm backdrop-blur">
-          <AppIcon name="grid" :size="12" />
-          Online
-        </span>
+        <div class="ml-auto flex items-center gap-1.5">
+          <span
+            v-if="typeof kajian.distance === 'number'"
+            class="badge bg-text/75 text-white shadow-sm backdrop-blur"
+          >
+            <AppIcon name="mapPin" :size="12" />
+            {{ formatDistance(kajian.distance) }}
+          </span>
+
+          <span v-if="kajian.isOnline" class="badge badge-info bg-surface/95 shadow-sm backdrop-blur">
+            <AppIcon name="grid" :size="12" />
+            Online
+          </span>
+        </div>
       </div>
     </div>
 

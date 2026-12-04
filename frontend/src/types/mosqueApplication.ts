@@ -11,6 +11,8 @@ export type MosqueApplicationInput = {
   mosqueName: string
   address: string
   city: string
+  lat: number
+  lng: number
   chairmanName: string
   phone: string
   note: string

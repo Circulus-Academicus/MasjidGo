@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
+import LocationPinPicker from '@/components/map/LocationPinPicker.vue'
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
-import { loadMosqueCover, notify, tk, uploadMosqueCover } from '../tkStore'
+import { loadMosqueCover, notify, tk, updateMosqueLocation, uploadMosqueCover } from '../tkStore'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
 import TkField from './TkField.vue'
@@ -142,8 +143,54 @@ async function submitCover() {
   notify('Foto sampul masjid berhasil diperbarui.')
 }
 
-onMounted(() => {
-  void loadMosqueCover()
+/* ---- lokasi & koordinat masjid ---- */
+const locForm = reactive({
+  address: tk.mosqueAddress,
+  lat: tk.mosqueLat,
+  lng: tk.mosqueLng,
+})
+const locErr = ref('')
+const locSaved = ref(false)
+const locBusy = ref(false)
+
+async function submitMosqueLocation() {
+  locErr.value = ''
+  locSaved.value = false
+
+  if (
+    !Number.isFinite(locForm.lat) ||
+    !Number.isFinite(locForm.lng) ||
+    locForm.lat < -90 ||
+    locForm.lat > 90 ||
+    locForm.lng < -180 ||
+    locForm.lng > 180
+  ) {
+    locErr.value = 'Koordinat Latitude (-90 s.d. 90) dan Longitude (-180 s.d. 180) harus valid.'
+    return
+  }
+
+  locBusy.value = true
+  const res = await updateMosqueLocation({
+    lat: locForm.lat,
+    lng: locForm.lng,
+    address: locForm.address,
+  })
+  locBusy.value = false
+
+  if (!res.ok) {
+    locErr.value = res.message || 'Gagal menyimpan lokasi masjid.'
+    return
+  }
+
+  locSaved.value = true
+  notify('Titik koordinat lokasi masjid berhasil diperbarui.')
+}
+
+onMounted(async () => {
+  await loadMosqueCover()
+  locForm.address = tk.mosqueAddress
+  locForm.lat = tk.mosqueLat
+  locForm.lng = tk.mosqueLng
 })
 
 onBeforeUnmount(() => {
@@ -252,6 +299,45 @@ onBeforeUnmount(() => {
           <TkIcon name="check" :size="17" />
           <span>Foto sampul masjid berhasil disimpan dan langsung aktif di portal jamaah.</span>
         </div>
+      </div>
+    </div>
+  </TkCard>
+
+  <TkCard class="cover-card">
+    <div class="form-section">
+      <div class="icon-round"><TkIcon name="map" /></div>
+      <div>
+        <h2>Lokasi &amp; Koordinat Masjid</h2>
+        <p>Tentukan titik lokasi bangunan masjid secara manual menggunakan pin peta agar jarak jamaah akurat.</p>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <TkField label="Alamat masjid">
+        <input
+          v-model="locForm.address"
+          type="text"
+          placeholder="Jalan, nomor, kelurahan, kecamatan, kota"
+        />
+      </TkField>
+
+      <LocationPinPicker v-model:lat="locForm.lat" v-model:lng="locForm.lng" />
+
+      <div v-if="locErr" class="status-banner red" role="alert">
+        <TkIcon name="alert" :size="17" />
+        <div>
+          <b>{{ locErr }}</b>
+        </div>
+      </div>
+      <div v-if="locSaved" class="inline-success">
+        <TkIcon name="check" :size="17" />
+        <span>Koordinat lokasi masjid berhasil disimpan dan langsung memperbarui jarak di portal jamaah.</span>
+      </div>
+
+      <div class="cover-actions">
+        <TkBtn icon="check" :disabled="locBusy" @click="submitMosqueLocation">
+          {{ locBusy ? 'Menyimpan…' : 'Simpan Lokasi Masjid' }}
+        </TkBtn>
       </div>
     </div>
   </TkCard>

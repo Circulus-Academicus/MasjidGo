@@ -278,11 +278,16 @@ func (h *MosqueHandler) UpdateMosque(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
 	}
 
+	if err := validator.ValidateStruct(&req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data masjid tidak valid", err.Error())
+	}
+
 	mosque, err := h.mosqueUc.UpdateMosque(c.Context(), id, &req)
 	if err != nil {
 		return err
 	}
 
+	h.resolveCoverImageURL(c.Context(), mosque)
 	return response.OK(c, mosque)
 }
 

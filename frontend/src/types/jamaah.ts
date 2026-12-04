@@ -42,6 +42,9 @@ export type Kajian = {
   time: string
   location: string
   city: string
+  lat?: number
+  lng?: number
+  distance?: number
   image: string
   registered: number
   quota: number
@@ -70,6 +73,9 @@ export type JumatBerkah = {
   time: string
   location: string
   city: string
+  lat?: number
+  lng?: number
+  distance?: number
   image: string
   claimed: number
   quota: number

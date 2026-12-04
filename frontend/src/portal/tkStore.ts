@@ -37,6 +37,8 @@ export const tk = reactive({
   skDocumentUrl: '',
   mosqueStatus: '' as string,
   mosqueAddress: '',
+  mosqueLat: -6.2088,
+  mosqueLng: 106.8456,
   qrisRef: '',
   coverImageUrl: '',
 })
@@ -769,6 +771,12 @@ export async function loadKyc(): Promise<void> {
   if (mosqueRes.ok) {
     tk.mosqueStatus = mosqueRes.data.status
     tk.mosqueAddress = mosqueRes.data.address
+    if (typeof mosqueRes.data.lat === 'number' && Number.isFinite(mosqueRes.data.lat)) {
+      tk.mosqueLat = mosqueRes.data.lat
+    }
+    if (typeof mosqueRes.data.lng === 'number' && Number.isFinite(mosqueRes.data.lng)) {
+      tk.mosqueLng = mosqueRes.data.lng
+    }
     tk.qrisRef = mosqueRes.data.qris_ref ?? ''
     tk.coverImageUrl = mosqueRes.data.cover_image_url ?? ''
     if (mosqueRes.data.status === 'verified') {
@@ -827,7 +835,45 @@ export async function loadMosqueCover(): Promise<void> {
   const res = await apiClient.get<ApiMosque>(`/mosques/${mosqueId}`)
   if (res.ok) {
     tk.coverImageUrl = res.data.cover_image_url ?? ''
+    tk.mosqueAddress = res.data.address
+    if (typeof res.data.lat === 'number' && Number.isFinite(res.data.lat)) {
+      tk.mosqueLat = res.data.lat
+    }
+    if (typeof res.data.lng === 'number' && Number.isFinite(res.data.lng)) {
+      tk.mosqueLng = res.data.lng
+    }
   }
+}
+
+export async function updateMosqueLocation(input: {
+  lat: number
+  lng: number
+  address?: string
+}): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const payload: { lat: number; lng: number; address?: string } = {
+    lat: input.lat,
+    lng: input.lng,
+  }
+  if (input.address !== undefined && input.address.trim() !== '') {
+    payload.address = input.address.trim()
+  }
+
+  const res = await apiClient.patch<ApiMosque>(`/mosques/${mosqueId}`, payload)
+  if (!res.ok) return { ok: false, message: res.message }
+
+  tk.mosqueAddress = res.data.address
+  tk.mosqueLat = res.data.lat
+  tk.mosqueLng = res.data.lng
+
+  const mosqueStore = useMosqueStore()
+  if (mosqueStore.list.length > 0) {
+    await mosqueStore.load()
+  }
+
+  return { ok: true }
 }
 
 export async function uploadMosqueCover(

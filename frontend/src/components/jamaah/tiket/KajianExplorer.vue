@@ -10,8 +10,10 @@ import { useEventStore } from '@/stores/events'
 
 const events = useEventStore()
 
+const radiusOptions: Array<number | null> = [null, 1, 3, 5, 10, 20]
 const searchQuery = ref('')
 const activeFilter = ref('semua')
+const selectedRadius = ref<number | null>(null)
 
 const filteredKajian = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase()
@@ -31,17 +33,25 @@ const filteredKajian = computed(() => {
       (activeFilter.value === 'terdekat' && kajian.dayGroup === 'terdekat') ||
       (activeFilter.value === 'online' && kajian.isOnline)
 
-    return matchesKeyword && matchesFilter
+    const matchesRadius =
+      selectedRadius.value === null ||
+      (typeof kajian.distance === 'number' && kajian.distance <= selectedRadius.value)
+
+    return matchesKeyword && matchesFilter && matchesRadius
   })
 })
 
 const hasActiveFilter = computed(
-  () => searchQuery.value.trim() !== '' || activeFilter.value !== 'semua',
+  () =>
+    searchQuery.value.trim() !== '' ||
+    activeFilter.value !== 'semua' ||
+    selectedRadius.value !== null,
 )
 
 function resetFilters() {
   searchQuery.value = ''
   activeFilter.value = 'semua'
+  selectedRadius.value = null
 }
 </script>
 
@@ -60,6 +70,21 @@ function resetFilters() {
           @click="resetFilters"
         >
           Reset filter
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter radius jarak kajian">
+        <span class="text-xs font-medium text-text-muted">Radius:</span>
+        <button
+          v-for="radius in radiusOptions"
+          :key="radius ?? 'semua'"
+          type="button"
+          class="chip"
+          :class="selectedRadius === radius && 'chip-active'"
+          :aria-pressed="selectedRadius === radius"
+          @click="selectedRadius = radius"
+        >
+          {{ radius === null ? 'Semua' : `${radius} km` }}
         </button>
       </div>
     </div>
