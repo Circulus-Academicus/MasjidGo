@@ -133,7 +133,7 @@ function toggleBookmark() {
         <!-- Gambar hero & info lokasi sebelahan di desktop, lalu di bawahnya lanjut about & programs -->
         <div class="grid items-start gap-6 lg:grid-cols-3">
           <div class="space-y-6 lg:col-span-2">
-            <MosqueHero :mosque="mosque" @open-maps="openMaps" />
+            <MosqueHero :mosque="mosque" />
 
             <MosqueAbout
               :description="mosque.description"

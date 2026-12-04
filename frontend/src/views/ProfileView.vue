@@ -142,8 +142,10 @@ function handleLogout() {
         </template>
       </PageBanner>
 
-      <div class="grid gap-5 lg:grid-cols-3 lg:items-start">
+      <!-- Ubah bagian grid utama ini -->
+      <div class="grid min-w-0 gap-5 lg:grid-cols-3 lg:items-start">
         <ProfileIdentityCard
+          class="min-w-0"
           :name="profile.name"
           :email="profile.email"
           :phone="profile.phone"
@@ -154,27 +156,27 @@ function handleLogout() {
           @remove-photo="removePhoto"
         />
 
-        <div class="space-y-5 lg:col-span-2">
-          <div class="grid grid-cols-3 gap-3">
+        <div class="min-w-0 space-y-5 lg:col-span-2">
+          <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div
               v-for="stat in stats"
               :key="stat.label"
-              class="card p-4"
+              class="card min-w-0 p-3 sm:p-4"
               :class="stat.amber ? 'border-secondary/25' : 'border-primary-muted'"
             >
               <span
-                class="flex h-8 w-8 items-center justify-center rounded-lg"
+                class="flex h-7 w-7 items-center justify-center rounded-lg sm:h-8 sm:w-8"
                 :class="stat.amber ? 'bg-secondary-soft text-secondary' : 'bg-primary-soft text-primary-dark'"
               >
-                <AppIcon :name="stat.icon" :size="16" />
+                <AppIcon :name="stat.icon" :size="15" />
               </span>
               <p
-                class="mt-3 text-2xl font-extrabold"
+                class="mt-2.5 text-xl font-extrabold sm:mt-3 sm:text-2xl"
                 :class="stat.amber ? 'text-secondary' : 'text-primary-dark'"
               >
                 {{ stat.value }}
               </p>
-              <p class="text-[11px] leading-tight text-text-muted">{{ stat.label }}</p>
+              <p class="mt-0.5 truncate text-[11px] leading-snug text-text-muted">{{ stat.label }}</p>
             </div>
           </div>
 

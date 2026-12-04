@@ -21,7 +21,7 @@ const formattedBearing = computed(() => `${props.bearing.toFixed(1)}°`)
   <section class="card card-pad">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <span class="badge badge-primary">Arah kiblat</span>
+        <span class="badge bg-primary-dark text-white">Arah kiblat</span>
         <h2 class="mt-2 text-2xl font-extrabold text-primary-dark">
           {{ formattedBearing }}
           <span class="text-sm font-semibold text-text-secondary">dari Utara</span>
@@ -38,10 +38,10 @@ const formattedBearing = computed(() => `${props.bearing.toFixed(1)}°`)
 
     <div class="mt-6 flex flex-col items-center">
       <div
-        class="relative flex h-60 w-60 items-center justify-center rounded-full border-2 border-primary-muted bg-primary-soft/45"
+        class="relative flex h-60 w-60 items-center justify-center rounded-full border-2 border-primary-dark/30 bg-primary-dark/5"
       >
         <div
-          class="absolute inset-3 rounded-full border text-primary-dark bg-surface transition-transform duration-150"
+          class="absolute inset-3 rounded-full border border-primary-dark/20 text-primary-dark bg-surface transition-transform duration-150"
           :style="{ transform: `rotate(${dialRotation}deg)` }"
         >
           <span class="absolute top-2 left-1/2 -translate-x-1/2 text-xs font-extrabold text-primary-dark">
@@ -57,7 +57,7 @@ const formattedBearing = computed(() => `${props.bearing.toFixed(1)}°`)
           :style="{ transform: `rotate(${pointerRotation}deg)` }"
         >
           <div class="flex flex-col items-center">
-            <span class="badge badge-primary px-2 py-0.5 text-[11px] font-bold text-primary-dark">
+            <span class="badge bg-primary-dark px-2 py-0.5 text-[11px] font-bold text-white">
               Kiblat
             </span>
             <span class="mt-1 h-20 w-1 rounded-full bg-primary-dark" />
@@ -65,7 +65,7 @@ const formattedBearing = computed(() => `${props.bearing.toFixed(1)}°`)
         </div>
 
         <div
-          class="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border border-primary-dark bg-primary-soft text-primary-dark"
+          class="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border border-primary-dark bg-primary-dark text-white"
         >
           <AppIcon name="compass" :size="18" />
         </div>
