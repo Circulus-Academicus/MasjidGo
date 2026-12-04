@@ -75,13 +75,9 @@ async function submitScan() {
 <template>
   <div class="scanner">
     <div class="scanner-bg" />
-    <div class="scan-event">
-      <span>{{ bannerTitle }}</span>
-      <b>{{ bannerSub }}</b>
-    </div>
 
-    <div class="scan-controls" style="position: relative; z-index: 2; display: grid; gap: 12px; width: min(420px, 90vw); margin-top: 16px;">
-      <div class="state-tabs" style="justify-content: center;">
+    <div class="scan-stage">
+      <div class="state-tabs">
         <button :class="{ active: mode === 'checkin' }" @click="mode = 'checkin'">
           Tiket Kajian
         </button>
@@ -90,9 +86,13 @@ async function submitScan() {
         </button>
       </div>
 
-      <div class="scan-frame" style="pointer-events: none;">
+      <div class="scan-frame">
         <i /><i /><i /><i />
-        <div>
+        <div class="scan-frame-body">
+          <div class="scan-event">
+            <span>{{ bannerTitle }}</span>
+            <b>{{ bannerSub }}</b>
+          </div>
           <TkIcon name="qr" :size="42" />
           <span>{{
             tk.offline ? 'Scan nonaktif saat offline' : 'Masukkan / pindai token QR jamaah'
@@ -100,14 +100,13 @@ async function submitScan() {
         </div>
       </div>
 
-      <form style="display: flex; gap: 8px;" @submit.prevent="submitScan">
+      <form class="scan-form" @submit.prevent="submitScan">
         <input
           v-model="token"
           type="text"
           :disabled="tk.offline || busy"
           placeholder="Tempel token QR dinamis jamaah..."
           aria-label="Token QR"
-          style="flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(15,23,42,0.8); color: #fff;"
         />
         <TkBtn type="submit" icon="scan" :disabled="tk.offline || busy || !token.trim()">
           {{ busy ? 'Memproses...' : 'Verifikasi' }}
