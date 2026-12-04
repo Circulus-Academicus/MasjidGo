@@ -223,6 +223,8 @@ export const useAuthStore = defineStore('auth', () => {
       phone: previous?.phone ?? mapped.phone,
       city: previous?.city ?? '',
       avatarUrl: mapped.avatarUrl || previous?.avatarUrl,
+      lastLat: mapped.lastLat ?? previous?.lastLat ?? null,
+      lastLng: mapped.lastLng ?? previous?.lastLng ?? null,
       mosques: mosquesResult.ok
         ? mapApiMosqueMembers(mosquesResult.data)
         : (previous?.mosques ?? []),
@@ -316,6 +318,23 @@ export const useAuthStore = defineStore('auth', () => {
     writeSession(next, remember.value)
   }
 
+  /**
+   * Menyimpan koordinat terakhir pengguna ke profil database (best-effort).
+   */
+  async function updateCoordinates(lat: number, lng: number): Promise<void> {
+    if (!user.value) return
+
+    const next: JamaahProfile = {
+      ...user.value,
+      lastLat: lat,
+      lastLng: lng,
+    }
+    user.value = next
+    writeSession(next, remember.value)
+
+    await updateProfileRequest({ last_lat: lat, last_lng: lng })
+  }
+
   function changePassword(currentPassword: string, newPassword: string) {
     return changePasswordRequest(currentPassword, newPassword)
   }
@@ -342,6 +361,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     updateProfile,
     updateAvatar,
+    updateCoordinates,
     changePassword,
     requestPasswordReset,
     resetPassword,

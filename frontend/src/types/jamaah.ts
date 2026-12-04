@@ -146,6 +146,8 @@ export type JamaahProfile = {
   joinedAt: string
   /** Foto profil (URL dari backend atau data URL sementara di perangkat). */
   avatarUrl?: string
+  lastLat?: number | null
+  lastLng?: number | null
   systemRole?: 'jamaah' | 'admin' | 'system'
   mosques?: JamaahMosqueMembership[]
   stats: {
