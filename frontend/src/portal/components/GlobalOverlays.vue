@@ -24,6 +24,7 @@ import {
   decideKyc,
   freezeMosque,
   moderateLecture,
+  notify,
   replayWebhook,
   restoreMosque,
 } from '../store'
@@ -32,6 +33,7 @@ const d = computed(() => ui.dialog?.type)
 const dd = computed(() => ui.dialog?.data)
 const dr = computed(() => (ui.drawer?.type ? ui.drawer : null))
 const copied = ref(false)
+const busy = ref(false)
 
 // toast hilang otomatis
 let timer: ReturnType<typeof setTimeout>
@@ -45,16 +47,11 @@ watch(
 
 const payload = computed(() =>
   JSON.stringify(
-    {
-      id: `evt_${dr.value?.data?.id ?? ''}`,
+    dr.value?.data?.payload ?? {
+      id: dr.value?.data?.id ?? '',
       provider: dr.value?.data?.provider,
-      type: dr.value?.data?.event,
-      data: {
-        transaction_id: 'TRX-250618-92184',
-        amount: 2500000,
-        currency: 'IDR',
-        status: dr.value?.data?.status === 'Gagal' ? 'failed' : 'succeeded',
-      },
+      event: dr.value?.data?.event,
+      status: dr.value?.data?.status,
     },
     null,
     2,
@@ -74,30 +71,75 @@ const VERB: Record<string, string> = {
 }
 const verb = computed(() => VERB[act.value] ?? act.value.toLowerCase())
 
-const reject = () => {
-  if (dd.value?.id) decideKyc(dd.value.id, 'rejected', ui.reason.trim())
+const reject = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await decideKyc(dd.value.id, 'rejected', ui.reason.trim())
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal menolak pengajuan KYC.', 'Gagal')
+    return
+  }
   complete('Pengajuan ditolak dan alasan tercatat.')
 }
-const approve = () => {
-  if (dd.value?.id) decideKyc(dd.value.id, 'approved')
+const approve = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await decideKyc(dd.value.id, 'approved')
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal menyetujui KYC.', 'Gagal')
+    return
+  }
   complete('KYC disetujui dan tercatat di audit log.')
 }
-const replay = () => {
-  if (dd.value?.id) replayWebhook(dd.value.id)
+const replay = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await replayWebhook(dd.value.id)
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal mengirim ulang webhook.', 'Gagal')
+    return
+  }
   ui.drawer = null
   complete('Webhook berhasil dikirim ulang.')
 }
-const moderate = () => {
-  if (dd.value?.id)
-    moderateLecture(dd.value.id, act.value as 'Tandai' | 'Hapus' | 'Pulihkan', ui.reason.trim())
+const moderate = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await moderateLecture(
+    dd.value.id,
+    act.value as 'Tandai' | 'Hapus' | 'Pulihkan',
+    ui.reason.trim(),
+  )
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal memproses moderasi.', 'Gagal')
+    return
+  }
   complete(`Kajian berhasil ${act.value.toLowerCase()}.`)
 }
-const freeze = () => {
-  if (dd.value?.id) freezeMosque(dd.value.id)
+const freeze = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await freezeMosque(dd.value.id)
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal membekukan masjid.', 'Gagal')
+    return
+  }
   complete('Masjid berhasil dibekukan.')
 }
-const unfreeze = () => {
-  if (dd.value?.id) restoreMosque(dd.value.id)
+const unfreeze = async () => {
+  if (!dd.value?.id || busy.value) return
+  busy.value = true
+  const res = await restoreMosque(dd.value.id)
+  busy.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal memulihkan masjid.', 'Gagal')
+    return
+  }
   complete('Masjid berhasil dipulihkan.')
 }
 </script>

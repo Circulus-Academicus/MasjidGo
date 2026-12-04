@@ -19,27 +19,6 @@ export type PortalAccess = { admin: boolean; takmir: boolean; mosques: MosqueMem
 
 const NO_ACCESS: PortalAccess = { admin: false, takmir: false, mosques: [] }
 
-/**
- * MODE DEMO: selama login Jamaah masih dummy, peran ditebak dari email agar portal bisa dicoba.
- *   admin@...  -> Admin Pusat    takmir@...  -> Takmir (1 masjid contoh)
- * Hanya aktif saat `npm run dev` atau jika VITE_PORTAL_DEMO=true. Di build produksi MATI,
- * sehingga tanpa data peran dari server tidak ada yang bisa membuka portal.
- */
-const DEMO_ENABLED = import.meta.env.DEV || import.meta.env.VITE_PORTAL_DEMO === 'true'
-
-function demoAccess(email: string): PortalAccess {
-  const name = email.trim().toLowerCase()
-  if (name.startsWith('admin')) return { admin: true, takmir: false, mosques: [] }
-  if (name.startsWith('takmir')) {
-    return {
-      admin: false,
-      takmir: true,
-      mosques: [{ id: 1, name: 'Masjid Agung Surakarta', role: 'owner' }],
-    }
-  }
-  return NO_ACCESS
-}
-
 export function portalAccessOf(user: JamaahProfile | null): PortalAccess {
   if (!user) return NO_ACCESS
 
@@ -50,7 +29,7 @@ export function portalAccessOf(user: JamaahProfile | null): PortalAccess {
 
   if (admin || takmir) return { admin, takmir, mosques }
 
-  return DEMO_ENABLED ? demoAccess(user.email) : NO_ACCESS
+  return NO_ACCESS
 }
 
 /** Dipakai komponen (mis. menu profil) untuk menampilkan tautan portal yang berhak dibuka. */

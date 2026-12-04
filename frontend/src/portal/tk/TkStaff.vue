@@ -5,16 +5,18 @@ import {
   approveSwap,
   assignSlot,
   dutyRoles,
+  members,
   notify,
   rejectSwap,
   roster,
-  staffNames,
   swaps,
   type DutyRole,
   type SwapRequest,
 } from '../tkStore'
+import { todayISO } from './format'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
+import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
 import TkModal from './TkModal.vue'
@@ -22,36 +24,62 @@ import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
 
 const fillOpen = ref(false)
-const form = reactive({ date: roster[0]?.date ?? '', role: 'Imam' as DutyRole, name: '' })
+const saving = ref(false)
+const form = reactive({
+  dateISO: todayISO(),
+  role: 'Imam' as DutyRole,
+  userId: '',
+})
 const error = ref('')
 const rejecting = ref<SwapRequest | null>(null)
 
-function openFill(date?: string, role?: DutyRole) {
+function openFill(dateISO?: string, role?: DutyRole) {
   error.value = ''
-  Object.assign(form, { date: date ?? roster[0]?.date ?? '', role: role ?? 'Imam', name: '' })
+  Object.assign(form, {
+    dateISO: dateISO ?? roster[0]?.dateISO ?? todayISO(),
+    role: role ?? 'Imam',
+    userId: members[0]?.userId ?? '',
+  })
   fillOpen.value = true
 }
-function saveFill() {
-  if (!form.name.trim()) {
-    error.value = 'Nama petugas wajib diisi.'
+async function saveFill() {
+  if (!form.dateISO) {
+    error.value = 'Tanggal wajib diisi.'
     return
   }
-  if (assignSlot(form.date, form.role, form.name)) {
-    fillOpen.value = false
-    notify(
-      `${form.name.trim()} dijadwalkan sebagai ${form.role} (${form.date}). Pengingat H-1 menunggu dikirim.`,
-    )
+  if (!form.userId) {
+    error.value = 'Pilih petugas dari daftar panitia/pengurus.'
+    return
   }
+  saving.value = true
+  const res = await assignSlot(form.dateISO, form.role, form.userId)
+  saving.value = false
+  if (!res.ok) {
+    error.value = res.message || 'Gagal menyimpan jadwal.'
+    return
+  }
+  const pickedName = members.find((m) => m.userId === form.userId)?.name ?? 'Petugas'
+  fillOpen.value = false
+  notify(`${pickedName} dijadwalkan sebagai ${form.role}.`)
 }
-function approve(s: SwapRequest) {
-  if (approveSwap(s.id))
-    notify(`Tukar jadwal disetujui: ${s.who} dan petugas lain bertukar slot ${s.role}.`)
+async function approve(s: SwapRequest) {
+  const res = await approveSwap(s.id)
+  if (!res.ok) {
+    notify(res.message || 'Gagal menyetujui tukar jadwal.')
+    return
+  }
+  notify(`Tukar jadwal disetujui: ${s.who}.`)
 }
-function confirmReject() {
+async function confirmReject() {
   if (!rejecting.value) return
-  rejectSwap(rejecting.value.id)
-  notify(`Permintaan tukar jadwal ${rejecting.value.who} ditolak.`)
+  const who = rejecting.value.who
+  const res = await rejectSwap(rejecting.value.id)
   rejecting.value = null
+  if (!res.ok) {
+    notify(res.message || 'Gagal menolak tukar jadwal.')
+    return
+  }
+  notify(`Permintaan tukar jadwal ${who} ditolak.`)
 }
 </script>
 
@@ -62,8 +90,8 @@ function confirmReject() {
   >
     <TkBtn icon="plus" @click="openFill()">Isi jadwal</TkBtn>
   </TkPageTitle>
-  <div class="roster">
-    <TkCard v-for="d in roster" :key="d.date">
+  <div v-if="roster.length" class="roster">
+    <TkCard v-for="d in roster" :key="d.dateISO">
       <div class="roster-date">
         <TkIcon name="calendar" /><b>{{ d.date }}</b
         ><TkPill tone="green" icon="send">Pengingat H-1</TkPill>
@@ -71,7 +99,7 @@ function confirmReject() {
       <div v-for="s in d.slots" :key="s.role" :class="['roster-slot', { empty: !s.name }]">
         <span>{{ s.role }}</span>
         <b>{{ s.name ?? 'Slot kosong' }}</b>
-        <button v-if="!s.name" @click="openFill(d.date, s.role)">Isi slot</button>
+        <button v-if="!s.name" @click="openFill(d.dateISO, s.role)">Isi slot</button>
         <TkPill
           v-else
           :tone="s.remind === 'Terkirim' ? 'green' : 'orange'"
@@ -81,6 +109,7 @@ function confirmReject() {
       </div>
     </TkCard>
   </div>
+  <TkEmpty v-else mode="empty" @reset="openFill()" />
 
   <div class="section-heading">
     <div>
@@ -117,24 +146,24 @@ function confirmReject() {
     @close="fillOpen = false"
   >
     <div class="form-grid single">
-      <TkField label="Hari"
-        ><select v-model="form.date">
-          <option v-for="d in roster" :key="d.date">{{ d.date }}</option>
-        </select></TkField
-      >
+      <TkField label="Tanggal"><input v-model="form.dateISO" type="date" /></TkField>
       <TkField label="Peran"
         ><select v-model="form.role">
           <option v-for="r in dutyRoles" :key="r">{{ r }}</option>
         </select></TkField
       >
-      <TkField label="Nama petugas" :error="error"
-        ><input v-model="form.name" list="staff-names" placeholder="Pilih atau ketik nama"
-      /></TkField>
-      <datalist id="staff-names"><option v-for="n in staffNames" :key="n" :value="n" /></datalist>
+      <TkField label="Petugas" :error="error"
+        ><select v-model="form.userId">
+          <option value="" disabled>Pilih pengurus / panitia</option>
+          <option v-for="m in members" :key="m.userId" :value="m.userId">
+            {{ m.name }} ({{ m.role }})
+          </option>
+        </select></TkField
+      >
     </div>
     <template #footer>
       <TkBtn variant="outline" @click="fillOpen = false">Batal</TkBtn>
-      <TkBtn icon="check" @click="saveFill">Simpan jadwal</TkBtn>
+      <TkBtn icon="check" :disabled="saving" @click="saveFill">Simpan jadwal</TkBtn>
     </template>
   </TkModal>
 

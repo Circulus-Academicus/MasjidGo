@@ -14,6 +14,7 @@ import {
 import { rupiah, toAmount } from './format'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
+import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
 import TkLocked from './TkLocked.vue'
@@ -24,6 +25,7 @@ import TkProgress from './TkProgress.vue'
 
 const router = useRouter()
 const open = ref(false)
+const saving = ref(false)
 const needKyc = ref(false)
 const closing = ref<Campaign | null>(null)
 const form = reactive({
@@ -51,26 +53,35 @@ function openCreate() {
   })
   open.value = true
 }
-function save() {
+async function save() {
   Object.keys(errors).forEach((k) => delete errors[k])
   const target = toAmount(form.target)
   if (!form.title.trim()) errors.title = 'Judul kampanye wajib diisi.'
-  if (target <= 0) errors.target = 'Target harus lebih dari Rp 0.'
-  if (Object.keys(errors).length) return
-  addCampaign({
+  if (target < 1000) errors.target = 'Target minimal Rp 1.000.'
+  if (Object.keys(errors).length || saving.value) return
+  saving.value = true
+  const res = await addCampaign({
     title: form.title.trim(),
-    category: form.category,
-    description: form.description.trim() || 'Dukung kebutuhan masjid bersama jamaah.',
     target,
   })
+  saving.value = false
+  if (!res.ok) {
+    errors.title = res.message || 'Gagal membuat kampanye.'
+    return
+  }
   open.value = false
   notify(`Kampanye “${form.title.trim()}” dibuat dengan target ${rupiah(target)}.`)
 }
-function confirmClose() {
+async function confirmClose() {
   if (!closing.value) return
-  closeCampaign(closing.value.id)
-  notify(`Kampanye “${closing.value.title}” ditutup.`)
+  const target = closing.value
+  const res = await closeCampaign(target.id)
   closing.value = null
+  if (!res.ok) {
+    notify(res.message || 'Gagal menutup kampanye.')
+    return
+  }
+  notify(`Kampanye “${target.title}” ditutup.`)
 }
 function toKyc() {
   needKyc.value = false
@@ -106,9 +117,7 @@ function toKyc() {
       >
     </div>
   </TkCard>
-  <TkCard v-if="!campaigns.length" class="empty-inline"
-    >Belum ada kampanye. Klik “Buat kampanye” untuk memulai.</TkCard
-  >
+  <TkEmpty v-if="!campaigns.length" mode="empty" @reset="openCreate" />
   <TkLocked
     v-if="tk.kycStatus !== 'approved'"
     text="Fitur donasi aktif setelah masjid terverifikasi."

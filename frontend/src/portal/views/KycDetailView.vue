@@ -13,6 +13,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from '@lucide/vue'
+import { buildApiUrl, getStoredAccessToken } from '@/services/apiClient'
 import PageTitle from '../components/PageTitle.vue'
 import UiCard from '../components/UiCard.vue'
 import UiBadge from '../components/UiBadge.vue'
@@ -56,10 +57,28 @@ const openApprove = () => {
   if (!row.value) return
   ui.dialog = { type: 'approve-kyc', data: { id: row.value.id, name: row.value.name } }
 }
-const download = () =>
-  notify(
-    'Ini pratinjau contoh. Dokumen asli akan diunduh dari server setelah terhubung ke backend.',
-  )
+const download = async () => {
+  if (!row.value) return
+  try {
+    const token = getStoredAccessToken()
+    const res = await fetch(buildApiUrl(`/admin/verifications/${row.value.id}/document`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) {
+      notify('Dokumen KYC belum tersedia untuk diunduh.', 'Gagal')
+      return
+    }
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `SK_Takmir_${row.value.name.replace(/\s+/g, '_')}`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch {
+    notify('Gagal mengunduh dokumen dari server.', 'Gagal')
+  }
+}
 // lanjut ke pengajuan "Menunggu" berikutnya; bila sudah habis kembali ke daftar
 const next = () => {
   const target = admin.kyc.find((r) => r.status === 'Menunggu' && r.id !== row.value?.id)
@@ -90,7 +109,10 @@ const next = () => {
   </UiCard>
   <div v-else class="kyc-detail">
     <UiCard class="document-card">
-      <SectionHead title="Pratinjau Dokumen PDF" subtitle="SK_Takmir_Masjid.pdf · 2,4 MB">
+      <SectionHead
+        title="Pratinjau Dokumen SK"
+        :subtitle="row.skDocumentUrl || 'Belum ada berkas'"
+      >
         <template #action>
           <div class="doc-tools">
             <button aria-label="Perkecil" @click="zoom = Math.max(80, zoom - 10)">
@@ -115,7 +137,7 @@ const next = () => {
           </div>
           <div class="doc-rule" />
           <h3>SURAT KEPUTUSAN TAKMIR</h3>
-          <p>Nomor: 018/DKM-MAS/VI/2025</p>
+          <p>Nomor DMI: {{ row.dmi }}</p>
           <div class="fake-lines">
             <span
               v-for="(n, i) in [94, 88, 96, 72, 90, 84, 92, 60]"
@@ -124,7 +146,7 @@ const next = () => {
             />
           </div>
           <div class="signature">
-            <span>{{ row.city }}, 12 Juni 2025</span>
+            <span>{{ row.city }}, {{ row.date }}</span>
             <div />
             <strong>{{ row.chair }}</strong>
           </div>
@@ -140,11 +162,12 @@ const next = () => {
             ><strong>{{ d[1] }}</strong>
           </div>
           <div>
-            <span>Titik peta</span><a><MapPin :size="14" /> -7.5755, 110.8268</a>
+            <span>Titik peta</span
+            ><a><MapPin :size="14" /> {{ row.lat ?? '-' }}, {{ row.lng ?? '-' }}</a>
           </div>
           <div>
             <span>ID Referensi QRIS Masjid</span
-            ><strong class="mono">{{ row.dmi.replace('DMI-', 'QRIS-MAS-') }}</strong>
+            ><strong class="mono">{{ row.qrisRef || '-' }}</strong>
           </div>
           <div class="mini-map" role="img" :aria-label="`Peta lokasi ${row.name}`">
             <svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true">
@@ -171,7 +194,7 @@ const next = () => {
         <div v-if="decided" class="trail-stack" style="margin-top: 12px">
           <AuditTrail
             :title="decided.status"
-            actor="Fajar Ramadhan (Peninjau)"
+            actor="Admin Peninjau"
             :time="decided.decidedAt ?? ''"
             :text="
               decided.status === 'Disetujui'

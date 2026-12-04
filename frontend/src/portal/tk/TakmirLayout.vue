@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 import { usePortalIdentity } from '../identity'
-import { tk, tkPages } from '../tkStore'
+import { loadTakmirPortal, tk, tkPages } from '../tkStore'
 import TkEmpty from './TkEmpty.vue'
 import TkIcon from './TkIcon.vue'
 import TkPageTitle from './TkPageTitle.vue'
@@ -67,6 +67,7 @@ const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (menuOpen.value = fals
 onMounted(() => {
   document.addEventListener('mousedown', onDocClick)
   window.addEventListener('keydown', onKey)
+  void loadTakmirPortal()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocClick)

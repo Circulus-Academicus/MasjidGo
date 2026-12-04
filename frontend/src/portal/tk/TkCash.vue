@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 
+import { usePortalIdentity } from '../identity'
 import {
   addLedger,
+  addLedgerEntries,
   correctEntry,
+  importLedgerFile,
   ledgerSummary,
   ledgerView,
   notify,
@@ -19,6 +22,8 @@ import TkIcon from './TkIcon.vue'
 import TkModal from './TkModal.vue'
 import TkPill from './TkPill.vue'
 import { buildXlsx, parseCsv, parseXlsx } from './xlsx'
+
+const me = usePortalIdentity()
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const PAGE_SIZE = 4
@@ -65,15 +70,17 @@ function openAdd() {
   Object.assign(add, { kind: 'Masuk', amount: '', date: todayISO(), title: '', note: '', file: '' })
   addOpen.value = true
 }
-function saveAdd() {
+const saving = ref(false)
+async function saveAdd() {
   Object.keys(addErr).forEach((k) => delete addErr[k])
   const amount = toAmount(add.amount)
   if (amount <= 0) addErr.amount = 'Nominal harus lebih dari 0.'
   if (!isValidISO(add.date)) addErr.date = 'Tanggal tidak valid.'
   if (!add.title.trim()) addErr.title = 'Keterangan transaksi wajib diisi.'
   if (!add.note.trim()) addErr.note = 'Catatan wajib diisi.'
-  if (Object.keys(addErr).length) return
-  addLedger({
+  if (Object.keys(addErr).length || saving.value) return
+  saving.value = true
+  const res = await addLedger({
     date: add.date,
     title: add.title.trim(),
     note: add.note.trim(),
@@ -81,6 +88,11 @@ function saveAdd() {
     amount,
     attachment: add.file || undefined,
   })
+  saving.value = false
+  if (!res.ok) {
+    addErr.amount = res.message || 'Gagal menyimpan mutasi kas.'
+    return
+  }
   addOpen.value = false
   page.value = 1
   notify(
@@ -96,20 +108,22 @@ function openCorrect(e: LedgerEntry) {
   correcting.value = e
   correctNote.value = ''
 }
-function confirmCorrect() {
+async function confirmCorrect() {
   if (!correcting.value || !correctNote.value.trim()) return
-  const made = correctEntry(correcting.value.id, correctNote.value)
+  const res = await correctEntry(correcting.value.id, correctNote.value)
   correcting.value = null
-  if (made) {
+  if (res.ok) {
     page.value = 1
     notify('Koreksi dibuat. Entri pembalik ditambahkan, entri asal tetap tersimpan.')
+  } else {
+    notify(res.message || 'Gagal membuat entri koreksi.')
   }
 }
 
 /* ---- Unduh template ---- */
 function downloadTemplate() {
   downloadBlob(
-    buildXlsx('Template Mutasi Kas', templateRows(), [0], [22, 22, 44, 30, 14]),
+    buildXlsx('Buku_Kas', templateRows(), [0], [16, 14, 18, 40]),
     'template-mutasi-kas.xlsx',
     XLSX,
   )
@@ -119,12 +133,14 @@ function downloadTemplate() {
 /* ---- Impor ---- */
 const importOpen = ref(false)
 const importName = ref('')
+const importFileObj = ref<File | null>(null)
 const importRows = ref<ImportRow[]>([])
 const importError = ref('')
 const valid = computed(() => importRows.value.filter((r) => r.entry))
 const invalid = computed(() => importRows.value.filter((r) => r.error))
 function openImport() {
   importName.value = ''
+  importFileObj.value = null
   importRows.value = []
   importError.value = ''
   importOpen.value = true
@@ -133,6 +149,7 @@ async function onFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
   importName.value = file.name
+  importFileObj.value = file
   importError.value = ''
   importRows.value = []
   try {
@@ -145,14 +162,21 @@ async function onFile(ev: Event) {
     importError.value = 'File tidak bisa dibaca. Gunakan file .xlsx atau .csv sesuai template.'
   }
 }
-function confirmImport() {
-  const ok = valid.value
-  if (!ok.length) return
-  ok.forEach((r) => r.entry && addLedger(r.entry))
+async function confirmImport() {
+  const okEntries = valid.value.map((r) => r.entry).filter((e): e is NonNullable<typeof e> => !!e)
+  if (!okEntries.length) return
+  const isXlsx = importFileObj.value && /\.xlsx$/i.test(importFileObj.value.name)
+  const res = isXlsx
+    ? await importLedgerFile(importFileObj.value!)
+    : await addLedgerEntries(okEntries)
+  if (!res.ok) {
+    importError.value = res.message || 'Gagal mengimpor mutasi kas.'
+    return
+  }
   importOpen.value = false
   page.value = 1
   notify(
-    `${ok.length} mutasi berhasil diimpor${invalid.value.length ? `, ${invalid.value.length} baris dilewati` : ''}.`,
+    `${okEntries.length} mutasi berhasil diimpor${invalid.value.length ? `, ${invalid.value.length} baris dilewati` : ''}.`,
   )
 }
 
@@ -162,7 +186,7 @@ function exportXlsx() {
   downloadBlob(
     buildXlsx(
       'Buku Kas',
-      reportRows(ledgerView.value, ledgerSummary.value),
+      reportRows(ledgerView.value, ledgerSummary.value, me.mosqueName.value),
       [0, 3],
       [14, 30, 36, 16, 14, 14, 16],
     ),
@@ -434,7 +458,7 @@ const printRows = computed(() => [...ledgerView.value].reverse())
   <!-- Tampilan khusus cetak -->
   <div class="tk-print" aria-hidden="true">
     <h1>Buku Kas Internal Masjid</h1>
-    <p>Masjid Agung Surakarta · Saldo terkini {{ rupiah(ledgerSummary.balance) }}</p>
+    <p>{{ me.mosqueName.value }} · Saldo terkini {{ rupiah(ledgerSummary.balance) }}</p>
     <table>
       <thead>
         <tr>

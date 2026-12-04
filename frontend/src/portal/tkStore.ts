@@ -1,15 +1,55 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
-import { todayISO } from './tk/format'
+import { apiClient } from '@/services/apiClient'
+import type {
+  ApiCheckinResponse,
+  ApiDonationCampaign,
+  ApiDutyRoster,
+  ApiDutySwap,
+  ApiEvent,
+  ApiEventRegistration,
+  ApiLedgerEntry,
+  ApiLedgerResponse,
+  ApiLedgerSummary,
+  ApiMosque,
+  ApiMosqueMember,
+  ApiMosqueVerification,
+  ApiRedeemResponse,
+  ApiVoucherCampaign,
+} from '@/services/apiTypes'
+import { useAuthStore } from '@/stores/auth'
+
+import { portalAccessOf } from './access'
+import { buildXlsx } from './tk/xlsx'
 
 export type KycStatus = 'wait' | 'approved' | 'rejected'
 
 export const tk = reactive({
   offline: false,
   uiState: 'ready' as 'ready' | 'loading' | 'empty' | 'error',
+  loading: false,
+  error: '',
   toastMsg: '',
   kycStatus: 'wait' as KycStatus,
+  kycNote: '',
+  dmiNumber: '',
+  skDocumentUrl: '',
+  mosqueStatus: '' as string,
+  mosqueAddress: '',
+  qrisRef: '',
 })
+
+export const selectedMosqueId = ref<string>('')
+
+export function getActiveMosqueId(): string {
+  const auth = useAuthStore()
+  const access = portalAccessOf(auth.user)
+  if (selectedMosqueId.value && access.mosques.some((m) => String(m.id) === selectedMosqueId.value)) {
+    return selectedMosqueId.value
+  }
+  const first = access.mosques[0]
+  return first ? String(first.id) : ''
+}
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 /** Umpan balik singkat setelah sebuah aksi berhasil. */
@@ -33,13 +73,10 @@ export const tkPages: Record<string, string> = {
   Lainnya: '/takmir/lainnya',
 }
 
-let nextId = 1000
-const newId = () => ++nextId
-
 /* ------------------------------ Buku Kas ------------------------------ */
 export type LedgerKind = 'Masuk' | 'Keluar' | 'Koreksi' | 'Online'
 export type LedgerEntry = {
-  id: number
+  id: string
   date: string
   title: string
   note: string
@@ -50,69 +87,50 @@ export type LedgerEntry = {
   /** Entri otomatis dari sistem (donasi online): tidak dapat dikoreksi. */
   auto?: boolean
   /** Untuk entri Koreksi: id entri asal. */
-  refId?: number
+  refId?: string
   /** Entri asal yang sudah dikoreksi (tidak bisa dikoreksi dua kali). */
   corrected?: boolean
   attachment?: string
 }
 
-const OPENING_BALANCE = 15_075_000
+export const ledger = reactive<LedgerEntry[]>([])
+export const ledgerTotals = reactive<ApiLedgerSummary>({
+  total_in: 0,
+  total_out: 0,
+  balance: 0,
+})
 
-export const ledger = reactive<LedgerEntry[]>([
-  {
-    id: 1,
-    date: '2025-05-17',
-    title: 'Belanja konsumsi',
-    note: 'Nota #K-101',
-    kind: 'Keluar',
-    amount: 150000,
-    sign: -1,
-    corrected: true,
-  },
-  {
-    id: 2,
-    date: '2025-05-17',
-    title: 'Koreksi',
-    note: 'Pembalik belanja konsumsi',
-    kind: 'Koreksi',
-    amount: 150000,
-    sign: 1,
-    refId: 1,
-  },
-  {
-    id: 3,
-    date: '2025-05-19',
-    title: 'Tromol Jumat',
-    note: 'Penerimaan pekan ke-3',
-    kind: 'Masuk',
-    amount: 3850000,
-    sign: 1,
-  },
-  {
-    id: 4,
-    date: '2025-05-21',
-    title: 'Belanja kebersihan',
-    note: 'Nota #K-104',
-    kind: 'Keluar',
-    amount: 425000,
-    sign: -1,
-  },
-  {
-    id: 5,
-    date: '2025-05-22',
-    title: 'Donasi online',
-    note: 'Hamba Allah',
-    kind: 'Online',
-    amount: 250000,
-    sign: 1,
-    auto: true,
-  },
-])
+function mapApiLedgerEntry(e: ApiLedgerEntry, reversedIds: Set<string>): LedgerEntry {
+  const sign: 1 | -1 = e.direction === 'out' ? -1 : 1
+  let kind: LedgerKind = sign === 1 ? 'Masuk' : 'Keluar'
+  if (e.source === 'reversal') kind = 'Koreksi'
+  else if (e.source === 'donation') kind = 'Online'
+
+  const title =
+    e.source === 'reversal'
+      ? 'Koreksi'
+      : e.source === 'donation'
+        ? 'Donasi online'
+        : e.note || (sign === 1 ? 'Kas masuk' : 'Kas keluar')
+
+  return {
+    id: e.id,
+    date: e.entry_date,
+    title,
+    note: e.note || '-',
+    kind,
+    amount: e.amount,
+    sign,
+    auto: e.source === 'donation',
+    refId: e.reverses_id ?? undefined,
+    corrected: reversedIds.has(e.id),
+  }
+}
 
 /** Entri terbaru di atas, lengkap dengan saldo berjalan. */
 export const ledgerView = computed(() => {
-  const asc = [...ledger].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
-  let balance = OPENING_BALANCE
+  const asc = [...ledger].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  let balance = 0
   return asc
     .map((e) => {
       balance += e.sign * e.amount
@@ -122,17 +140,9 @@ export const ledgerView = computed(() => {
 })
 
 export const ledgerSummary = computed(() => {
-  let income = 0
-  let expense = 0
-  for (const e of ledger) {
-    if (e.kind === 'Koreksi') {
-      const orig = ledger.find((x) => x.id === e.refId)
-      if (orig && orig.sign === 1) income -= e.amount
-      else expense -= e.amount
-    } else if (e.sign === 1) income += e.amount
-    else expense += e.amount
-  }
-  const balance = OPENING_BALANCE + ledger.reduce((a, e) => a + e.sign * e.amount, 0)
+  const income = ledgerTotals.total_in
+  const expense = ledgerTotals.total_out
+  const balance = ledgerTotals.balance
   return { income, expense, surplus: income - expense, balance }
 })
 
@@ -145,35 +155,104 @@ export type NewLedger = {
   attachment?: string
 }
 
-export function addLedger(input: NewLedger): LedgerEntry {
-  const entry: LedgerEntry = { id: newId(), ...input, sign: input.kind === 'Masuk' ? 1 : -1 }
-  ledger.push(entry)
-  return entry
+export async function loadLedger(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    ledger.splice(0, ledger.length)
+    Object.assign(ledgerTotals, { total_in: 0, total_out: 0, balance: 0 })
+    return
+  }
+
+  const res = await apiClient.get<ApiLedgerResponse>(`/mosques/${mosqueId}/ledger?limit=200`)
+  if (!res.ok) return
+
+  const rawEntries = res.data.entries ?? []
+  const reversedIds = new Set<string>()
+  for (const e of rawEntries) {
+    if (e.reverses_id) reversedIds.add(e.reverses_id)
+  }
+
+  ledger.splice(0, ledger.length, ...rawEntries.map((e) => mapApiLedgerEntry(e, reversedIds)))
+  Object.assign(ledgerTotals, {
+    total_in: res.data.summary?.total_in ?? 0,
+    total_out: res.data.summary?.total_out ?? 0,
+    balance: res.data.summary?.balance ?? 0,
+  })
+}
+
+export async function addLedgerEntries(
+  entries: NewLedger[],
+): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const rows: (string | number)[][] = [
+    ['Tanggal', 'Jenis', 'Nominal', 'Keterangan'],
+    ...entries.map((e) => [
+      e.date,
+      e.kind,
+      e.amount,
+      e.note && e.note !== '-' ? `${e.title} - ${e.note}` : e.title,
+    ]),
+  ]
+
+  const xlsxBytes = buildXlsx('Buku_Kas', rows, [0], [16, 14, 18, 40])
+  const blob = new Blob([xlsxBytes.buffer as ArrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const formData = new FormData()
+  formData.append('file', blob, 'mutasi-kas.xlsx')
+
+  const res = await apiClient.post(`/mosques/${mosqueId}/ledger/import`, formData)
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadLedger()
+  return { ok: true }
+}
+
+export async function addLedger(input: NewLedger): Promise<{ ok: boolean; message?: string }> {
+  return addLedgerEntries([input])
+}
+
+export async function importLedgerFile(
+  file: File,
+): Promise<{ ok: boolean; total?: number; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await apiClient.post<{ total_imported?: number }>(
+    `/mosques/${mosqueId}/ledger/import`,
+    formData,
+  )
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadLedger()
+  return { ok: true, total: res.data?.total_imported }
 }
 
 /** Koreksi membuat entri pembalik. Entri asal tidak diubah atau dihapus. */
-export function correctEntry(id: number, note: string): LedgerEntry | null {
-  const orig = ledger.find((e) => e.id === id)
-  if (!orig || orig.auto || orig.corrected || orig.kind === 'Koreksi' || !note.trim()) return null
-  orig.corrected = true
-  const reversal: LedgerEntry = {
-    id: newId(),
-    date: todayISO(),
-    title: 'Koreksi',
-    note: `${note.trim()} (pembalik: ${orig.title})`,
-    kind: 'Koreksi',
-    amount: orig.amount,
-    sign: orig.sign === 1 ? -1 : 1,
-    refId: orig.id,
-  }
-  ledger.push(reversal)
-  return reversal
+export async function correctEntry(
+  id: string,
+  note: string,
+): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.post(`/mosques/${mosqueId}/ledger/${id}/reversal`, {
+    note: note.trim(),
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadLedger()
+  return { ok: true }
 }
 
 /* -------------------------------- Kajian ------------------------------- */
 export type EventStatus = 'Draf' | 'Terbit' | 'Ditutup'
 export type EventItem = {
-  id: number
+  id: string
   title: string
   speaker: string
   dateISO: string
@@ -183,73 +262,120 @@ export type EventItem = {
   registered: number
   attended: number
 }
-export type Participant = { id: number; name: string; phone: string; attended: boolean }
+export type Participant = { id: string; name: string; phone: string; attended: boolean }
 
-export const events = reactive<EventItem[]>([
-  {
-    id: 1,
-    title: 'Tafsir Ayat-Ayat Muamalah Kontemporer',
-    speaker: 'Ustadz Dr. Abdullah Faqih',
-    dateISO: '2025-05-24',
-    time: '19:30',
-    quota: 120,
-    status: 'Terbit',
-    registered: 48,
-    attended: 0,
-  },
-  {
-    id: 2,
-    title: 'Pelatihan Pengurusan Jenazah',
-    speaker: 'Ustadz Muhammad Ridwan',
-    dateISO: '2025-05-31',
-    time: '08:00',
-    quota: 80,
-    status: 'Terbit',
-    registered: 36,
-    attended: 0,
-  },
-  {
-    id: 3,
-    title: 'Pesantren Kilat Remaja Masjid',
-    speaker: 'Tim Remaja Masjid',
-    dateISO: '2025-04-12',
-    time: '08:00',
-    quota: 200,
-    status: 'Ditutup',
-    registered: 184,
-    attended: 184,
-  },
-])
+export const events = reactive<EventItem[]>([])
+export const participants = reactive<Record<string, Participant[]>>({})
 
-export const participants = reactive<Record<number, Participant[]>>({
-  1: [
-    { id: 11, name: 'Ahmad Fauzan', phone: '0812 3456 7812', attended: true },
-    { id: 12, name: 'Nur Aisyah', phone: '0813 9876 2451', attended: false },
-    { id: 13, name: 'Fajar Hidayat', phone: '0857 1267 9088', attended: true },
-  ],
-})
+const API_TO_EVENT_STATUS: Record<string, EventStatus> = {
+  draft: 'Draf',
+  published: 'Terbit',
+  closed: 'Ditutup',
+}
+
+const EVENT_TO_API_STATUS: Record<EventStatus, string> = {
+  Draf: 'draft',
+  Terbit: 'published',
+  Ditutup: 'closed',
+}
+
+function mapApiEvent(e: ApiEvent): EventItem {
+  const d = new Date(e.starts_at)
+  const valid = !Number.isNaN(d.getTime())
+  const dateISO = valid ? d.toISOString().slice(0, 10) : ''
+  const hh = valid ? String(d.getHours()).padStart(2, '0') : '00'
+  const mm = valid ? String(d.getMinutes()).padStart(2, '0') : '00'
+
+  return {
+    id: e.id,
+    title: e.title,
+    speaker: e.speaker,
+    dateISO,
+    time: `${hh}:${mm}`,
+    quota: e.quota || null,
+    status: API_TO_EVENT_STATUS[e.status] ?? 'Draf',
+    registered: e.registered_count ?? 0,
+    attended: 0,
+  }
+}
+
+export async function loadEvents(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    events.splice(0, events.length)
+    return
+  }
+
+  const res = await apiClient.get<ApiEvent[] | null>(`/events?mosque_id=${mosqueId}&limit=50`)
+  if (!res.ok) return
+
+  events.splice(0, events.length, ...(res.data ?? []).map(mapApiEvent))
+}
+
+export async function loadEventParticipants(eventId: string): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return
+
+  const res = await apiClient.get<ApiEventRegistration[] | null>(
+    `/mosques/${mosqueId}/events/${eventId}/registrations`,
+  )
+  if (!res.ok) return
+
+  const list: Participant[] = (res.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.user?.name || 'Jamaah',
+    phone: r.user?.phone || '-',
+    attended: r.status === 'checked_in',
+  }))
+  participants[eventId] = list
+  const ev = events.find((e) => e.id === eventId)
+  if (ev) {
+    ev.attended = list.filter((p) => p.attended).length
+  }
+}
 
 export type EventInput = Omit<EventItem, 'id' | 'registered' | 'attended'>
 
-export function saveEvent(input: EventInput, id?: number): EventItem {
-  const existing = id ? events.find((e) => e.id === id) : undefined
-  if (existing) return Object.assign(existing, input)
-  const created: EventItem = { id: newId(), registered: 0, attended: 0, ...input }
-  events.unshift(created)
-  return created
+export async function saveEvent(
+  input: EventInput,
+  id?: string,
+): Promise<{ ok: boolean; event?: EventItem; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const startsAt = new Date(`${input.dateISO}T${input.time || '00:00'}:00`).toISOString()
+  const payload = {
+    title: input.title,
+    speaker: input.speaker,
+    starts_at: startsAt,
+    quota: input.quota ?? 1,
+    status: EVENT_TO_API_STATUS[input.status],
+  }
+
+  const res = id
+    ? await apiClient.patch<ApiEvent>(`/mosques/${mosqueId}/events/${id}`, payload)
+    : await apiClient.post<ApiEvent>(`/mosques/${mosqueId}/events`, payload)
+
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadEvents()
+  return { ok: true, event: mapApiEvent(res.data) }
 }
 
-export function toggleAttendance(eventId: number, participantId: number) {
-  const p = participants[eventId]?.find((x) => x.id === participantId)
-  const ev = events.find((e) => e.id === eventId)
-  if (!p || !ev) return
-  p.attended = !p.attended
-  ev.attended = (participants[eventId] ?? []).filter((x) => x.attended).length
+export async function deleteEvent(id: string): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.delete(`/mosques/${mosqueId}/events/${id}`)
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadEvents()
+  return { ok: true }
 }
 
 /* ----------------------------- Jumat Berkah ---------------------------- */
 export type JumatProgram = {
-  id: number
+  id: string
   title: string
   caterer: string
   dateISO: string
@@ -259,141 +385,299 @@ export type JumatProgram = {
   closesAt: string
   status: 'Berjalan' | 'Selesai'
 }
-export const caterers = ['Dapur Berkah Solo', 'Katering Berkah Ibu', 'Warung Bu Siti']
-export const jumatPrograms = reactive<JumatProgram[]>([
-  {
-    id: 1,
-    title: 'Pembagian Nasi Jumat',
-    caterer: 'Dapur Berkah Solo',
-    dateISO: '2025-05-23',
-    quota: 250,
-    claimed: 186,
-    opensAt: '11:30',
+
+export const jumatPrograms = reactive<JumatProgram[]>([])
+
+function mapApiVoucherCampaign(v: ApiVoucherCampaign): JumatProgram {
+  const opens = new Date(v.claim_opens_at)
+  const valid = !Number.isNaN(opens.getTime())
+  const dateISO = valid ? opens.toISOString().slice(0, 10) : ''
+  const hh = valid ? String(opens.getHours()).padStart(2, '0') : '11'
+  const mm = valid ? String(opens.getMinutes()).padStart(2, '0') : '30'
+
+  return {
+    id: v.id,
+    title: v.title,
+    caterer: v.sponsor_name || 'Mitra Katering',
+    dateISO,
+    quota: v.quota_total,
+    claimed: v.quota_claimed,
+    opensAt: `${hh}:${mm}`,
     closesAt: '13:30',
-    status: 'Berjalan',
-  },
-])
-export function addJumat(input: Omit<JumatProgram, 'id' | 'claimed' | 'status'>): JumatProgram {
-  const created: JumatProgram = { id: newId(), claimed: 0, status: 'Berjalan', ...input }
-  jumatPrograms.unshift(created)
-  return created
+    status: v.status === 'closed' ? 'Selesai' : 'Berjalan',
+  }
+}
+
+export async function loadJumat(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    jumatPrograms.splice(0, jumatPrograms.length)
+    return
+  }
+
+  const res = await apiClient.get<ApiVoucherCampaign[] | null>(
+    `/mosques/${mosqueId}/voucher-campaigns`,
+  )
+  if (!res.ok) return
+
+  jumatPrograms.splice(0, jumatPrograms.length, ...(res.data ?? []).map(mapApiVoucherCampaign))
+}
+
+export async function addJumat(
+  input: Omit<JumatProgram, 'id' | 'claimed' | 'status'>,
+): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const claimOpensAt = new Date(`${input.dateISO}T${input.opensAt || '11:30'}:00`).toISOString()
+  const res = await apiClient.post<ApiVoucherCampaign>(`/mosques/${mosqueId}/voucher-campaigns`, {
+    title: input.title,
+    sponsor_name: input.caterer.trim() || undefined,
+    quota_total: input.quota,
+    claim_opens_at: claimOpensAt,
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadJumat()
+  return { ok: true }
+}
+
+export async function finishJumat(id: string): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.patch(`/mosques/${mosqueId}/voucher-campaigns/${id}`, {
+    status: 'closed',
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadJumat()
+  return { ok: true }
 }
 
 /* ---------------------------- Petugas sholat --------------------------- */
 export type DutyRole = 'Imam' | 'Khotib' | 'Muazin'
 export const dutyRoles: DutyRole[] = ['Imam', 'Khotib', 'Muazin']
-export type DutySlot = { role: DutyRole; name: string | null; remind: 'Terkirim' | 'Menunggu' }
-export type DutyDay = { date: string; slots: DutySlot[] }
+export type DutySlot = {
+  role: DutyRole
+  name: string | null
+  userId?: string
+  remind: 'Terkirim' | 'Menunggu'
+}
+export type DutyDay = { dateISO: string; date: string; slots: DutySlot[] }
 export type SwapRequest = {
-  id: number
+  id: string
   who: string
   role: DutyRole
   fromDate: string
   toDate: string
 }
 
-const slots = (
-  imam: string | null,
-  khotib: string | null,
-  muazin: string | null,
-  sent = false,
-): DutySlot[] => [
-  { role: 'Imam', name: imam, remind: sent ? 'Terkirim' : 'Menunggu' },
-  { role: 'Khotib', name: khotib, remind: 'Menunggu' },
-  { role: 'Muazin', name: muazin, remind: 'Menunggu' },
-]
-export const roster = reactive<DutyDay[]>([
-  {
-    date: 'Jumat, 23 Mei',
-    slots: slots('Ustadz Ahmad Zaini', 'KH. Miftah Faqih', 'Rizky Maulana', true),
-  },
-  { date: 'Jumat, 30 Mei', slots: slots('Ustadz M. Ridwan', null, 'Fajar Hidayat') },
-  {
-    date: 'Jumat, 6 Juni',
-    slots: slots('Ustadz Ahmad Zaini', 'KH. Miftah Faqih', 'Rizky Maulana'),
-  },
-])
-export const swaps = reactive<SwapRequest[]>([
-  {
-    id: 1,
-    who: 'Fajar Hidayat',
-    role: 'Muazin',
-    fromDate: 'Jumat, 30 Mei',
-    toDate: 'Jumat, 6 Juni',
-  },
-])
-export const staffNames = [
-  'Ustadz Ahmad Zaini',
-  'KH. Miftah Faqih',
-  'Rizky Maulana',
-  'Fajar Hidayat',
-  'Ustadz M. Ridwan',
-]
+export const roster = reactive<DutyDay[]>([])
+export const swaps = reactive<SwapRequest[]>([])
 
-export function assignSlot(date: string, role: DutyRole, name: string) {
-  const slot = roster.find((d) => d.date === date)?.slots.find((s) => s.role === role)
-  if (!slot) return false
-  slot.name = name.trim()
-  slot.remind = 'Menunggu'
-  return true
+const DUTY_LABEL: Record<string, DutyRole> = {
+  imam: 'Imam',
+  khotib: 'Khotib',
+  muazin: 'Muazin',
 }
 
-function slotOf(date: string, role: DutyRole) {
-  return roster.find((d) => d.date === date)?.slots.find((s) => s.role === role)
+function formatDutyDateLabel(iso: string): string {
+  if (!iso) return '-'
+  const d = new Date(`${iso}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })
 }
 
-/** Menyetujui tukar jadwal: nama pada dua slot saling bertukar. */
-export function approveSwap(id: number): boolean {
-  const req = swaps.find((s) => s.id === id)
-  const a = req && slotOf(req.fromDate, req.role)
-  const b = req && slotOf(req.toDate, req.role)
-  if (!req || !a || !b) return false
-  ;[a.name, b.name] = [b.name, a.name]
-  swaps.splice(swaps.indexOf(req), 1)
-  return true
+export async function loadDuty(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    roster.splice(0, roster.length)
+    swaps.splice(0, swaps.length)
+    return
+  }
+
+  const [rosterRes, swapRes] = await Promise.all([
+    apiClient.get<ApiDutyRoster[] | null>(`/mosques/${mosqueId}/duty-rosters`),
+    apiClient.get<ApiDutySwap[] | null>(`/mosques/${mosqueId}/duty-swaps`),
+  ])
+
+  if (rosterRes.ok) {
+    const byDate = new Map<string, ApiDutyRoster[]>()
+    for (const r of rosterRes.data ?? []) {
+      const list = byDate.get(r.duty_date) ?? []
+      list.push(r)
+      byDate.set(r.duty_date, list)
+    }
+
+    const days: DutyDay[] = [...byDate.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dateISO, items]) => ({
+        dateISO,
+        date: formatDutyDateLabel(dateISO),
+        slots: dutyRoles.map((role) => {
+          const found = items.find((item) => DUTY_LABEL[item.duty] === role)
+          return {
+            role,
+            name: found?.user?.name ?? null,
+            userId: found?.user_id,
+            remind: found?.status === 'confirmed' ? 'Terkirim' : 'Menunggu',
+          }
+        }),
+      }))
+
+    roster.splice(0, roster.length, ...days)
+  }
+
+  if (swapRes.ok) {
+    const pendingSwaps: SwapRequest[] = (swapRes.data ?? [])
+      .filter((s) => s.status === 'pending')
+      .map((s) => ({
+        id: s.id,
+        who: s.roster?.user?.name || 'Petugas',
+        role: DUTY_LABEL[s.roster?.duty ?? ''] ?? 'Imam',
+        fromDate: formatDutyDateLabel(s.roster?.duty_date ?? ''),
+        toDate: s.to_user?.name ? `tukar dengan ${s.to_user.name}` : 'jadwal pengganti',
+      }))
+    swaps.splice(0, swaps.length, ...pendingSwaps)
+  }
 }
-export function rejectSwap(id: number) {
-  const i = swaps.findIndex((s) => s.id === id)
-  if (i >= 0) swaps.splice(i, 1)
+
+export async function assignSlot(
+  dateISO: string,
+  role: DutyRole,
+  userId: string,
+): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.put(`/mosques/${mosqueId}/duty-rosters`, {
+    rosters: [
+      {
+        user_id: userId,
+        duty: role.toLowerCase(),
+        prayer: 'jumat',
+        duty_date: dateISO,
+      },
+    ],
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadDuty()
+  return { ok: true }
+}
+
+export async function approveSwap(id: string): Promise<{ ok: boolean; message?: string }> {
+  const res = await apiClient.patch(`/duty-swaps/${id}`, { status: 'approved' })
+  if (!res.ok) return { ok: false, message: res.message }
+  await loadDuty()
+  return { ok: true }
+}
+
+export async function rejectSwap(id: string): Promise<{ ok: boolean; message?: string }> {
+  const res = await apiClient.patch(`/duty-swaps/${id}`, { status: 'rejected' })
+  if (!res.ok) return { ok: false, message: res.message }
+  await loadDuty()
+  return { ok: true }
 }
 
 /* -------------------------------- Panitia ------------------------------ */
 export type MemberRole = 'Owner' | 'Bendahara' | 'Panitia'
 export type Member = {
-  id: number
+  id: string
+  userId: string
   name: string
   role: MemberRole
   phone: string
   status: 'Aktif' | 'Diundang'
 }
-export const members = reactive<Member[]>([
-  { id: 1, name: 'Arif Rahman', role: 'Owner', phone: '0812 3344 5566', status: 'Aktif' },
-  { id: 2, name: 'Budi Santoso', role: 'Bendahara', phone: '0813 7788 9900', status: 'Aktif' },
-  { id: 3, name: 'Siti Nurhayati', role: 'Panitia', phone: '0856 1122 3344', status: 'Aktif' },
-])
+export const members = reactive<Member[]>([])
+
+const API_TO_MEMBER_ROLE: Record<string, MemberRole> = {
+  owner: 'Owner',
+  treasurer: 'Bendahara',
+  committee: 'Panitia',
+}
+
+const MEMBER_TO_API_ROLE: Record<Exclude<MemberRole, 'Owner'>, string> = {
+  Bendahara: 'treasurer',
+  Panitia: 'committee',
+}
+
 const digits = (v: string) => v.replace(/[\s-]/g, '')
 export const phoneTaken = (phone: string) => members.some((m) => digits(m.phone) === digits(phone))
-export function inviteMember(input: {
-  name: string
+
+export async function loadMembers(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    members.splice(0, members.length)
+    return
+  }
+
+  const res = await apiClient.get<ApiMosqueMember[] | null>(`/mosques/${mosqueId}/members`)
+  if (!res.ok) return
+
+  members.splice(
+    0,
+    members.length,
+    ...(res.data ?? []).map((m) => ({
+      id: m.id,
+      userId: m.user_id,
+      name: m.user?.name || 'Pengurus',
+      role: API_TO_MEMBER_ROLE[m.member_role] ?? 'Panitia',
+      phone: m.user?.phone || '-',
+      status: 'Aktif' as const,
+    })),
+  )
+}
+
+export async function inviteMember(input: {
   phone: string
   role: Exclude<MemberRole, 'Owner'>
-}) {
-  members.push({
-    id: newId(),
-    name: input.name.trim() || 'Calon anggota',
+}): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.post(`/mosques/${mosqueId}/members`, {
     phone: input.phone.trim(),
-    role: input.role,
-    status: 'Diundang',
+    member_role: MEMBER_TO_API_ROLE[input.role],
   })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadMembers()
+  return { ok: true }
 }
-export function removeMember(id: number) {
-  const i = members.findIndex((m) => m.id === id && m.role !== 'Owner')
-  if (i >= 0) members.splice(i, 1)
+
+export async function updateMemberRole(
+  userId: string,
+  role: Exclude<MemberRole, 'Owner'>,
+): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.patch(`/mosques/${mosqueId}/members/${userId}`, {
+    member_role: MEMBER_TO_API_ROLE[role],
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadMembers()
+  return { ok: true }
+}
+
+export async function removeMember(userId: string): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.delete(`/mosques/${mosqueId}/members/${userId}`)
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadMembers()
+  return { ok: true }
 }
 
 /* ----------------------------- Kampanye donasi ------------------------- */
 export type Campaign = {
-  id: number
+  id: string
   title: string
   category: string
   description: string
@@ -403,32 +687,170 @@ export type Campaign = {
   status: 'Aktif' | 'Ditutup'
 }
 export const campaignCategories = ['Pembangunan', 'Operasional', 'Sosial', 'Pendidikan']
-export const campaigns = reactive<Campaign[]>([
-  {
-    id: 1,
-    title: 'Renovasi Tempat Wudhu Ramah Lansia',
-    category: 'Pembangunan',
-    description: 'Mendukung akses yang aman dan nyaman untuk seluruh jamaah.',
-    target: 50_000_000,
-    collected: 32_500_000,
-    donors: 124,
-    status: 'Aktif',
-  },
-])
-export function addCampaign(
-  input: Pick<Campaign, 'title' | 'category' | 'description' | 'target'>,
-) {
-  campaigns.unshift({ id: newId(), collected: 0, donors: 0, status: 'Aktif', ...input })
+export const campaigns = reactive<Campaign[]>([])
+
+function mapApiDonationCampaign(c: ApiDonationCampaign): Campaign {
+  return {
+    id: c.id,
+    title: c.title,
+    category: 'Masjid',
+    description: 'Program penggalangan dana jamaah masjid.',
+    target: c.target_amount,
+    collected: c.collected_amount,
+    donors: 0,
+    status: c.status === 'active' ? 'Aktif' : 'Ditutup',
+  }
 }
-export function closeCampaign(id: number) {
-  const c = campaigns.find((x) => x.id === id)
-  if (c) c.status = 'Ditutup'
+
+export async function loadCampaigns(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    campaigns.splice(0, campaigns.length)
+    return
+  }
+
+  const res = await apiClient.get<ApiDonationCampaign[] | null>(
+    `/mosques/${mosqueId}/donation-campaigns`,
+  )
+  if (!res.ok) return
+
+  campaigns.splice(0, campaigns.length, ...(res.data ?? []).map(mapApiDonationCampaign))
+}
+
+export async function addCampaign(input: {
+  title: string
+  target: number
+}): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.post(`/mosques/${mosqueId}/donation-campaigns`, {
+    title: input.title,
+    target_amount: input.target,
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadCampaigns()
+  return { ok: true }
+}
+
+export async function closeCampaign(id: string): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  const res = await apiClient.patch(`/mosques/${mosqueId}/donation-campaigns/${id}`, {
+    status: 'closed',
+  })
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadCampaigns()
+  return { ok: true }
 }
 
 /* ----------------------------- Pengajuan KYC --------------------------- */
 export const kycForm = reactive({
-  owner: 'Takmir Masjid Agung Surakarta',
+  owner: '',
   bank: 'Bank Syariah Indonesia',
-  account: '7123456789',
-  dmi: 'DMI-33.72.0012',
+  account: '',
+  dmi: '',
 })
+
+export async function loadKyc(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return
+
+  const [mosqueRes, verifRes] = await Promise.all([
+    apiClient.get<ApiMosque>(`/mosques/${mosqueId}`),
+    apiClient.get<ApiMosqueVerification>(`/mosques/${mosqueId}/verification`),
+  ])
+
+  if (mosqueRes.ok) {
+    tk.mosqueStatus = mosqueRes.data.status
+    tk.mosqueAddress = mosqueRes.data.address
+    tk.qrisRef = mosqueRes.data.qris_ref ?? ''
+    if (mosqueRes.data.status === 'verified') {
+      tk.kycStatus = 'approved'
+    }
+  }
+
+  if (verifRes.ok && verifRes.data) {
+    tk.dmiNumber = verifRes.data.dmi_number ?? ''
+    tk.skDocumentUrl = verifRes.data.sk_document_url ?? ''
+    tk.kycNote = verifRes.data.review_note ?? ''
+    kycForm.dmi = verifRes.data.dmi_number ?? ''
+
+    if (verifRes.data.status === 'approved') tk.kycStatus = 'approved'
+    else if (verifRes.data.status === 'rejected') tk.kycStatus = 'rejected'
+    else tk.kycStatus = 'wait'
+  } else if (mosqueRes.ok) {
+    tk.kycStatus = mosqueRes.data.status === 'verified' ? 'approved' : 'wait'
+  }
+}
+
+export async function submitKyc(input: {
+  dmiNumber: string
+  file?: File | null
+  skDocumentUrl?: string
+}): Promise<{ ok: boolean; message?: string }> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
+
+  let res
+  if (input.file) {
+    const formData = new FormData()
+    formData.append('dmi_number', input.dmiNumber.trim())
+    formData.append('file', input.file)
+    res = await apiClient.post<ApiMosqueVerification>(
+      `/mosques/${mosqueId}/verification`,
+      formData,
+    )
+  } else {
+    res = await apiClient.post<ApiMosqueVerification>(`/mosques/${mosqueId}/verification`, {
+      dmi_number: input.dmiNumber.trim(),
+      sk_document_url: input.skDocumentUrl || tk.skDocumentUrl || 'kyc/submitted-via-portal.pdf',
+    })
+  }
+
+  if (!res.ok) return { ok: false, message: res.message }
+
+  await loadKyc()
+  return { ok: true }
+}
+
+/* ------------------------------ Scanner -------------------------------- */
+export async function scanCheckinToken(token: string) {
+  return apiClient.post<ApiCheckinResponse>('/scan/checkin', { token: token.trim() })
+}
+
+export async function scanRedeemToken(token: string) {
+  return apiClient.post<ApiRedeemResponse>('/scan/redeem', { token: token.trim() })
+}
+
+/* ------------------------- Bootstrap Portal Takmir --------------------- */
+export async function loadTakmirPortal(): Promise<void> {
+  const mosqueId = getActiveMosqueId()
+  if (!mosqueId) {
+    tk.uiState = 'empty'
+    return
+  }
+
+  tk.loading = true
+  tk.error = ''
+  try {
+    await Promise.all([
+      loadKyc(),
+      loadLedger(),
+      loadEvents(),
+      loadJumat(),
+      loadCampaigns(),
+      loadMembers(),
+      loadDuty(),
+    ])
+    tk.uiState = 'ready'
+  } catch {
+    tk.error = 'Gagal memuat data portal takmir.'
+    tk.uiState = 'error'
+  } finally {
+    tk.loading = false
+  }
+}

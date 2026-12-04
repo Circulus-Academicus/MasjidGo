@@ -2,17 +2,19 @@
 import { computed, reactive, ref } from 'vue'
 
 import {
+  deleteEvent,
   events,
+  loadEventParticipants,
   notify,
   participants,
   saveEvent,
-  toggleAttendance,
   type EventItem,
   type EventStatus,
 } from '../tkStore'
 import { fmtDate } from './format'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
+import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
 import TkPageTitle from './TkPageTitle.vue'
@@ -22,7 +24,7 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', '
 const view = ref<'list' | 'form'>('list')
 const tab = ref<'detail' | 'peserta'>('detail')
 const query = ref('')
-const editingId = ref<number | undefined>()
+const editingId = ref<string | undefined>()
 const draft = reactive({
   title: '',
   speaker: '',
@@ -45,6 +47,9 @@ const tone = (s: EventStatus) => (s === 'Terbit' ? 'green' : s === 'Draf' ? 'ora
 function openForm(e?: EventItem) {
   Object.keys(errors).forEach((k) => delete errors[k])
   editingId.value = e?.id
+  if (e?.id) {
+    void loadEventParticipants(e.id)
+  }
   Object.assign(
     draft,
     e
@@ -62,7 +67,8 @@ function openForm(e?: EventItem) {
   view.value = 'form'
 }
 
-function save() {
+const saving = ref(false)
+async function save() {
   Object.keys(errors).forEach((k) => delete errors[k])
   const quota = draft.quota.trim() === '' ? null : Number(draft.quota)
   if (!draft.title.trim()) errors.title = 'Judul kajian wajib diisi.'
@@ -72,8 +78,9 @@ function save() {
     errors.quota = 'Kuota harus bilangan bulat lebih dari 0.'
   if (draft.status === 'Terbit' && quota === null)
     errors.quota = 'Kajian yang diterbitkan harus punya kuota.'
-  if (Object.keys(errors).length) return
-  const saved = saveEvent(
+  if (Object.keys(errors).length || saving.value) return
+  saving.value = true
+  const res = await saveEvent(
     {
       title: draft.title.trim(),
       speaker: draft.speaker.trim(),
@@ -84,7 +91,25 @@ function save() {
     },
     editingId.value,
   )
-  notify(`Kajian “${saved.title}” disimpan (${saved.status}).`)
+  saving.value = false
+  if (!res.ok || !res.event) {
+    errors.title = res.message || 'Gagal menyimpan kajian.'
+    return
+  }
+  notify(`Kajian “${res.event.title}” disimpan (${res.event.status}).`)
+  view.value = 'list'
+}
+
+async function removeCurrent() {
+  if (!editingId.value || saving.value) return
+  saving.value = true
+  const res = await deleteEvent(editingId.value)
+  saving.value = false
+  if (!res.ok) {
+    notify(res.message || 'Gagal menghapus kajian.')
+    return
+  }
+  notify('Kajian berhasil dihapus.')
   view.value = 'list'
 }
 </script>
@@ -136,7 +161,10 @@ function save() {
       </div>
       <div class="button-row">
         <TkBtn variant="outline" @click="view = 'list'">Batal</TkBtn>
-        <TkBtn icon="check" @click="save">Simpan kajian</TkBtn>
+        <TkBtn v-if="editingId" variant="danger" :disabled="saving" @click="removeCurrent"
+          >Hapus kajian</TkBtn
+        >
+        <TkBtn icon="check" :disabled="saving" @click="save">Simpan kajian</TkBtn>
       </div>
     </TkCard>
     <TkCard v-else class="table-card">
@@ -152,9 +180,6 @@ function save() {
         <TkPill :tone="g.attended ? 'green' : 'gray'" :icon="g.attended ? 'check' : 'clock'">{{
           g.attended ? 'Hadir' : 'Terdaftar'
         }}</TkPill>
-        <button class="text-button" @click="editingId && toggleAttendance(editingId, g.id)">
-          {{ g.attended ? 'Batalkan hadir' : 'Tandai hadir' }}
-        </button>
       </div>
     </TkCard>
   </template>
@@ -198,7 +223,8 @@ function save() {
         </div>
         <TkIcon name="chevron" />
       </TkCard>
-      <TkCard v-if="!filtered.length" class="empty-inline">
+      <TkEmpty v-if="!events.length" mode="empty" @reset="openForm()" />
+      <TkCard v-else-if="!filtered.length" class="empty-inline">
         Tidak ada kajian yang cocok dengan “{{ query }}”.
         <TkBtn variant="outline" @click="query = ''">Hapus pencarian</TkBtn>
       </TkCard>
