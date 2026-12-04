@@ -4,18 +4,18 @@ import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { authMosqueImage } from '@/mocks/mosques'
-import { useAuthStore } from '@/stores/auth'
+import { useLocationStore } from '@/stores/location'
 import { usePrayerStore } from '@/stores/prayer'
 import { formatCountdown, formatFullDate, getPrayerState } from '@/utils/format'
 
-const auth = useAuthStore()
+const location = useLocationStore()
 const prayer = usePrayerStore()
 
 const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | undefined
 
 const times = computed(() => prayer.times)
-const city = computed(() => auth.profile.city || 'Jakarta')
+const city = computed(() => location.cityName)
 const prayerState = computed(() => getPrayerState(times.value, now.value))
 const countdown = computed(() =>
   prayerState.value.next ? formatCountdown(prayerState.value.remainingMs) : '--:--:--',
@@ -53,10 +53,16 @@ onBeforeUnmount(() => {
     <div class="relative z-10">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="flex items-center gap-1.5 text-xs font-medium text-white/75">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 ring-1 ring-white/15 transition hover:bg-white/20"
+            aria-label="Ubah lokasi kota"
+            @click="location.openPicker()"
+          >
             <AppIcon name="mapPin" :size="13" />
-            {{ city }}
-          </p>
+            <span>{{ city }}</span>
+            <AppIcon name="chevronDown" :size="12" class="text-white/75" />
+          </button>
 
           <p class="mt-2.5 text-[11px] font-semibold tracking-wide text-white/70 uppercase">
             Salat berikutnya

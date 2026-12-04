@@ -152,6 +152,8 @@ export function mapApiUser(user: ApiUser): JamaahProfile {
     city: '',
     joinedAt,
     avatarUrl: user.avatar_url ?? undefined,
+    lastLat: user.last_lat ?? null,
+    lastLng: user.last_lng ?? null,
     systemRole: mapSystemRole(user.system_role),
     stats: { kajian: 0, tiket: 0, donasi: 0 },
   }

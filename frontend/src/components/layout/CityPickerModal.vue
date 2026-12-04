@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import AppIcon from '@/components/ui/AppIcon.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import ModalHeader from '@/components/ui/ModalHeader.vue'
+import { useToast } from '@/composables/useToast'
+import { useLocationStore } from '@/stores/location'
+import { INDONESIAN_CITIES, type IndonesiaCity } from '@/utils/location'
+
+const location = useLocationStore()
+const { show } = useToast()
+
+const query = ref('')
+
+const filteredCities = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  if (!keyword) return INDONESIAN_CITIES
+
+  return INDONESIAN_CITIES.filter((city) => {
+    const inName = city.name.toLowerCase().includes(keyword)
+    const inProvince = city.province.toLowerCase().includes(keyword)
+    const inKeywords = city.keywords?.some((kw) => kw.toLowerCase().includes(keyword))
+    return inName || inProvince || Boolean(inKeywords)
+  })
+})
+
+watch(
+  () => location.isPickerOpen,
+  (isOpen) => {
+    if (isOpen) {
+      query.value = ''
+    }
+  },
+)
+
+async function handleUseCurrentLocation() {
+  const result = await location.detectCurrentLocation()
+  show(result.message, result.ok ? 'success' : 'info')
+}
+
+function handleSelectCity(city: IndonesiaCity) {
+  location.selectCity(city)
+  show(`Lokasi diatur ke ${city.name}.`, 'success')
+}
+</script>
+
+<template>
+  <AppModal :open="location.isPickerOpen" title="Pilih lokasi kota" size="md" @close="location.closePicker()">
+    <div class="flex flex-col gap-4 p-5 sm:p-6">
+      <ModalHeader title="Pilih lokasi kota" @close="location.closePicker()" />
+
+      <button
+        type="button"
+        class="btn btn-outline w-full justify-center border-primary/30 bg-primary-soft/50 text-primary-dark hover:bg-primary-soft"
+        :disabled="location.isLocating"
+        @click="handleUseCurrentLocation"
+      >
+        <AppIcon name="navigation" :size="16" />
+        {{ location.isLocating ? 'Mendeteksi lokasi saat ini...' : 'Gunakan Lokasi Saat Ini' }}
+      </button>
+
+      <div class="input-icon">
+        <AppIcon name="search" :size="16" class="text-text-muted" />
+        <input
+          v-model="query"
+          type="search"
+          placeholder="Cari kota atau kabupaten (mis. Solo, Yogyakarta)..."
+          class="w-full bg-transparent py-2 text-sm text-text outline-none placeholder:text-text-muted"
+        />
+        <button
+          v-if="query"
+          type="button"
+          class="rounded-full p-1 text-text-muted transition hover:bg-surface-muted hover:text-text"
+          aria-label="Hapus pencarian"
+          @click="query = ''"
+        >
+          <AppIcon name="close" :size="14" />
+        </button>
+      </div>
+
+      <div class="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+        <button
+          v-for="city in filteredCities"
+          :key="city.id"
+          type="button"
+          class="flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition"
+          :class="
+            location.selectedCityId === city.id
+              ? 'border-primary bg-primary-soft/60 text-primary-dark'
+              : 'border-border bg-surface hover:border-primary/40 hover:bg-surface-muted'
+          "
+          @click="handleSelectCity(city)"
+        >
+          <div class="min-w-0">
+            <p class="truncate text-sm font-semibold text-text">{{ city.name }}</p>
+            <p class="truncate text-xs text-text-muted">{{ city.province }}</p>
+          </div>
+
+          <AppIcon
+            v-if="location.selectedCityId === city.id"
+            name="checkCircle"
+            :size="18"
+            class="shrink-0 text-primary-dark"
+          />
+        </button>
+
+        <p v-if="!filteredCities.length" class="py-6 text-center text-sm text-text-muted">
+          Kota tidak ditemukan. Coba kata kunci lain.
+        </p>
+      </div>
+    </div>
+  </AppModal>
+</template>

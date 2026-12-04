@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import CityPickerModal from '@/components/layout/CityPickerModal.vue'
 import DesktopNav from '@/components/layout/DesktopNav.vue'
 import HeaderAccountActions from '@/components/layout/HeaderAccountActions.vue'
-import { useAuthStore } from '@/stores/auth'
+import { useLocationStore } from '@/stores/location'
 
-const auth = useAuthStore()
+const location = useLocationStore()
 
-const cityLabel = computed(() => auth.profile.city || 'Jakarta')
+onMounted(() => {
+  void location.init()
+})
 </script>
 
 <template>
@@ -32,14 +35,20 @@ const cityLabel = computed(() => auth.profile.city || 'Jakarta')
       <DesktopNav />
 
       <!-- Lokasi kota -->
-      <span
-        class="ml-3 hidden items-center gap-1.5 border-l border-border pl-4 text-xs font-medium text-text-secondary xl:inline-flex"
+      <button
+        type="button"
+        class="ml-3 hidden items-center gap-1.5 rounded-lg border-l border-border py-1.5 pr-2.5 pl-4 text-xs font-medium text-text-secondary transition hover:bg-surface-muted hover:text-text xl:inline-flex"
+        aria-label="Pilih lokasi kota"
+        @click="location.openPicker()"
       >
         <AppIcon name="mapPin" :size="14" class="text-primary-dark" />
-        {{ cityLabel }}
-      </span>
+        <span>{{ location.cityName }}</span>
+        <AppIcon name="chevronDown" :size="13" class="text-text-muted" />
+      </button>
 
       <HeaderAccountActions />
     </div>
+
+    <CityPickerModal />
   </header>
 </template>
