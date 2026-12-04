@@ -125,11 +125,12 @@ function handleOpenMaps() {
       </template>
 
       <template v-if="kajian">
-        <div class="space-y-5">
+        <div class="space-y-4 lg:space-y-5">
           <KajianDetailHeader @share="handleShare" />
 
-          <div class="grid gap-5 lg:grid-cols-3 lg:items-start">
-            <div class="space-y-5 lg:col-span-2">
+          <div class="grid min-w-0 gap-4 lg:grid-cols-3 lg:items-start lg:gap-5">
+            <!-- Kolom Utama -->
+            <div class="min-w-0 space-y-4 lg:col-span-2 lg:space-y-5">
               <KajianDetailHero
                 :image="kajian.image"
                 :category="kajian.category"
@@ -156,22 +157,28 @@ function handleOpenMaps() {
               <KajianDetailDescription :description="kajian.description" />
             </div>
 
-            <aside class="space-y-4 lg:sticky lg:top-20">
+            <!-- Sidebar Kuota & Pendaftaran -->
+            <aside class="min-w-0 space-y-4 lg:sticky lg:top-20">
               <KajianDetailQuota :registered="kajian.registered" :quota="kajian.quota" />
 
-              <section class="card card-pad">
+              <!-- Kartu Pendaftaran: Ringkas di mobile, lengkap di desktop -->
+              <section class="card p-4 sm:p-5">
                 <div class="flex items-center justify-between gap-2">
-                  <p class="text-sm font-bold text-text">Pendaftaran</p>
-                  <span class="badge badge-primary">Gratis</span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-text">Pendaftaran</p>
+                    <p class="text-xs text-text-muted lg:hidden">Gratis • E-tiket otomatis</p>
+                  </div>
+                  <span class="badge badge-primary shrink-0">Gratis</span>
                 </div>
 
-                <p class="mt-2 text-xs leading-relaxed text-text-secondary">
+                <!-- Deskripsi panjang hanya tampil di desktop -->
+                <p class="mt-2 hidden text-xs leading-relaxed text-text-secondary lg:block">
                   Tiket digital otomatis tersimpan di Profil › Tiket saya setelah pendaftaran.
                 </p>
 
                 <button
                   type="button"
-                  class="btn btn-primary btn-lg mt-4 w-full"
+                  class="btn btn-primary btn-md mt-3.5 w-full lg:btn-lg lg:mt-4"
                   :disabled="ctaState === 'full' || ctaState === 'ended'"
                   @click="handleCta"
                 >
@@ -179,7 +186,7 @@ function handleOpenMaps() {
                   {{ cta[ctaState].label }}
                 </button>
 
-                <p class="mt-2 text-center text-[11px] text-text-muted">
+                <p class="mt-2 hidden text-center text-[11px] text-text-muted lg:block">
                   Tidak dipungut biaya pendaftaran
                 </p>
               </section>
