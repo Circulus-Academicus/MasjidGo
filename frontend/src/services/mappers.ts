@@ -321,6 +321,7 @@ export function mapVoucherClaimToTicketSeed(claim: ApiVoucherClaim): TicketSeed 
 
 export function mapDonationCampaign(campaign: ApiDonationCampaign): Donation {
   const mosqueName = campaign.mosque?.name
+  const customCover = campaign.cover_image_url?.trim()
 
   return {
     id: campaign.id,
@@ -329,7 +330,7 @@ export function mapDonationCampaign(campaign: ApiDonationCampaign): Donation {
     description: `Program donasi “${campaign.title}”${
       mosqueName ? ` di ${mosqueName}` : ''
     }. Salurkan donasi terbaikmu untuk mendukung program masjid.`,
-    image: pickImage(DONATION_IMAGES, campaign.id),
+    image: customCover || pickImage(DONATION_IMAGES, campaign.id),
     collected: campaign.collected_amount,
     target: campaign.target_amount,
     donors: 0,

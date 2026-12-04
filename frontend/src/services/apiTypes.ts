@@ -128,6 +128,7 @@ export interface ApiDonationCampaign {
   target_amount: number
   collected_amount: number
   status: 'active' | 'completed' | 'closed' | string
+  cover_image_url?: string | null
   mosque?: ApiMosque | null
 }
 

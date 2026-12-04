@@ -114,6 +114,13 @@ func AutoMigrate(ctx context.Context, pool *pgxpool.Pool) error {
 			) THEN
 				ALTER TABLE mosques ADD COLUMN IF NOT EXISTS cover_image_url text;
 			END IF;
+
+			IF EXISTS (
+				SELECT FROM information_schema.tables 
+				WHERE table_schema = 'public' AND table_name = 'donation_campaigns'
+			) THEN
+				ALTER TABLE donation_campaigns ADD COLUMN IF NOT EXISTS cover_image_url text;
+			END IF;
 		END $$;
 	`
 	if _, err := pool.Exec(ctx, guardQuery); err != nil {

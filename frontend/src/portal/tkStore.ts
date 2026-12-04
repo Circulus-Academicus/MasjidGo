@@ -689,6 +689,7 @@ export type Campaign = {
   collected: number
   donors: number
   status: 'Aktif' | 'Ditutup'
+  coverImageUrl?: string
 }
 export const campaignCategories = ['Pembangunan', 'Operasional', 'Sosial', 'Pendidikan']
 export const campaigns = reactive<Campaign[]>([])
@@ -703,6 +704,7 @@ function mapApiDonationCampaign(c: ApiDonationCampaign): Campaign {
     collected: c.collected_amount,
     donors: 0,
     status: c.status === 'active' ? 'Aktif' : 'Ditutup',
+    coverImageUrl: c.cover_image_url?.trim() || undefined,
   }
 }
 
@@ -724,14 +726,26 @@ export async function loadCampaigns(): Promise<void> {
 export async function addCampaign(input: {
   title: string
   target: number
+  coverFile?: File | null
 }): Promise<{ ok: boolean; message?: string }> {
   const mosqueId = getActiveMosqueId()
   if (!mosqueId) return { ok: false, message: 'Masjid aktif tidak ditemukan.' }
 
-  const res = await apiClient.post(`/mosques/${mosqueId}/donation-campaigns`, {
-    title: input.title,
-    target_amount: input.target,
-  })
+  let body: FormData | { title: string; target_amount: number }
+  if (input.coverFile) {
+    const formData = new FormData()
+    formData.append('title', input.title)
+    formData.append('target_amount', String(input.target))
+    formData.append('file', input.coverFile)
+    body = formData
+  } else {
+    body = {
+      title: input.title,
+      target_amount: input.target,
+    }
+  }
+
+  const res = await apiClient.post(`/mosques/${mosqueId}/donation-campaigns`, body)
   if (!res.ok) return { ok: false, message: res.message }
 
   await loadCampaigns()

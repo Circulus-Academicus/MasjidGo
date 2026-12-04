@@ -138,12 +138,6 @@ onBeforeUnmount(() => {
                 <p v-if="!alertCount" class="notif-empty">Tidak ada yang perlu ditindaklanjuti.</p>
               </div>
             </div>
-            <button class="topbar-action" @click="goJamaah">
-              <ArrowLeft :size="16" /> Halaman Jamaah
-            </button>
-            <button class="topbar-action danger" @click="logout">
-              <LogOut :size="16" /> Keluar
-            </button>
             <div ref="profileRef" class="profile-wrap">
               <button
                 class="avatar"

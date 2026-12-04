@@ -1,14 +1,20 @@
 package handler
 
 import (
+	"context"
+	"fmt"
+	"mime/multipart"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/kelompok-k04/masjidgo-backend/internal/domain"
 	"github.com/kelompok-k04/masjidgo-backend/internal/usecase"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/response"
+	"github.com/kelompok-k04/masjidgo-backend/pkg/storage"
 	"github.com/kelompok-k04/masjidgo-backend/pkg/validator"
 )
 
@@ -16,6 +22,7 @@ type DonationHandler struct {
 	donationUc   *usecase.DonationUsecase
 	donationRepo domain.DonationRepository
 	mosqueRepo   domain.MosqueRepository
+	store        storage.Storage
 }
 
 func NewDonationHandler(
@@ -23,10 +30,23 @@ func NewDonationHandler(
 	donationRepo domain.DonationRepository,
 	mosqueRepo domain.MosqueRepository,
 ) *DonationHandler {
+	return NewDonationHandlerWithStorage(donationUc, donationRepo, mosqueRepo, storage.NewLocalStorage("./uploads"))
+}
+
+func NewDonationHandlerWithStorage(
+	donationUc *usecase.DonationUsecase,
+	donationRepo domain.DonationRepository,
+	mosqueRepo domain.MosqueRepository,
+	store storage.Storage,
+) *DonationHandler {
+	if store == nil {
+		store = storage.NewLocalStorage("./uploads")
+	}
 	return &DonationHandler{
 		donationUc:   donationUc,
 		donationRepo: donationRepo,
 		mosqueRepo:   mosqueRepo,
+		store:        store,
 	}
 }
 
@@ -135,6 +155,73 @@ func (h *DonationHandler) HandlePaymentWebhook(c *fiber.Ctx) error {
 	})
 }
 
+func (h *DonationHandler) resolveCampaignCoverURL(ctx context.Context, camp *domain.DonationCampaign) {
+	if camp == nil || camp.CoverImageURL == nil || *camp.CoverImageURL == "" {
+		return
+	}
+	raw := *camp.CoverImageURL
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		return
+	}
+	if h.store != nil && h.store.IsS3() {
+		if presigned, err := h.store.PresignGetURL(ctx, raw, 1*time.Hour); err == nil && presigned != "" {
+			camp.CoverImageURL = &presigned
+		}
+		return
+	}
+	if !strings.HasPrefix(raw, "/uploads/") {
+		localURL := "/uploads/" + strings.TrimPrefix(raw, "/")
+		camp.CoverImageURL = &localURL
+	}
+}
+
+func (h *DonationHandler) pickCampaignCoverFile(c *fiber.Ctx) *multipart.FileHeader {
+	for _, field := range []string{"file", "cover", "image"} {
+		if fh, err := c.FormFile(field); err == nil && fh != nil {
+			return fh
+		}
+	}
+	return nil
+}
+
+func (h *DonationHandler) uploadCampaignCoverFile(
+	ctx context.Context,
+	campID uuid.UUID,
+	fileHeader *multipart.FileHeader,
+) (string, int, string, string, error) {
+	if fileHeader.Size > 5*1024*1024 {
+		return "", fiber.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran foto maksimal 5 MB", fmt.Errorf("file too large")
+	}
+
+	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
+	var contentType string
+	switch ext {
+	case ".jpg", ".jpeg":
+		contentType = "image/jpeg"
+	case ".png":
+		contentType = "image/png"
+	case ".webp":
+		contentType = "image/webp"
+	default:
+		return "", fiber.StatusBadRequest, "INVALID_FILE_TYPE", "Format foto harus JPG, PNG, atau WebP", fmt.Errorf("invalid file type")
+	}
+
+	f, err := fileHeader.Open()
+	if err != nil {
+		return "", fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal membaca berkas unggahan: "+err.Error(), err
+	}
+	defer f.Close()
+
+	fileName := fmt.Sprintf("cover_%d%s", time.Now().UnixNano(), ext)
+	relPath := filepath.ToSlash(filepath.Join("public", "donation-campaigns", campID.String(), fileName))
+
+	storedPath, err := h.store.Upload(ctx, relPath, f, fileHeader.Size, contentType)
+	if err != nil {
+		return "", fiber.StatusInternalServerError, "UPLOAD_ERROR", "Gagal mengunggah foto sampul kampanye: "+err.Error(), err
+	}
+	return storedPath, 0, "", "", nil
+}
+
 // Donation Campaigns (Takmir)
 func (h *DonationHandler) CreateCampaign(c *fiber.Ctx) error {
 	mosqueIDStr := c.Params("id")
@@ -153,8 +240,23 @@ func (h *DonationHandler) CreateCampaign(c *fiber.Ctx) error {
 	}
 
 	var req domain.CreateDonationCampaignRequest
-	if err := c.BodyParser(&req); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	var fileHeader *multipart.FileHeader
+	isMultipart := strings.Contains(strings.ToLower(c.Get("Content-Type")), "multipart/form-data")
+	if isMultipart {
+		req.Title = strings.TrimSpace(c.FormValue("title"))
+		targetStr := strings.TrimSpace(c.FormValue("target_amount"))
+		if targetStr != "" {
+			parsedTarget, parseErr := strconv.ParseInt(targetStr, 10, 64)
+			if parseErr != nil {
+				return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format target_amount tidak valid")
+			}
+			req.TargetAmount = parsedTarget
+		}
+		fileHeader = h.pickCampaignCoverFile(c)
+	} else {
+		if err := c.BodyParser(&req); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+		}
 	}
 
 	if err := validator.ValidateStruct(&req); err != nil {
@@ -166,6 +268,15 @@ func (h *DonationHandler) CreateCampaign(c *fiber.Ctx) error {
 		return err
 	}
 
+	var coverImageURL *string
+	if fileHeader != nil {
+		storedPath, statusCode, errCode, errMsg, uploadErr := h.uploadCampaignCoverFile(c.Context(), campID, fileHeader)
+		if uploadErr != nil {
+			return response.Error(c, statusCode, errCode, errMsg)
+		}
+		coverImageURL = &storedPath
+	}
+
 	campaign := &domain.DonationCampaign{
 		ID:              campID,
 		MosqueID:        mosqueID,
@@ -173,12 +284,14 @@ func (h *DonationHandler) CreateCampaign(c *fiber.Ctx) error {
 		TargetAmount:    req.TargetAmount,
 		CollectedAmount: 0,
 		Status:          domain.DonationCampaignStatusActive,
+		CoverImageURL:   coverImageURL,
 	}
 
 	if err := h.donationRepo.CreateCampaign(c.Context(), campaign); err != nil {
 		return err
 	}
 
+	h.resolveCampaignCoverURL(c.Context(), campaign)
 	return response.Created(c, campaign)
 }
 
@@ -192,6 +305,10 @@ func (h *DonationHandler) ListCampaigns(c *fiber.Ctx) error {
 	campaigns, err := h.donationRepo.ListCampaigns(c.Context(), mosqueID)
 	if err != nil {
 		return err
+	}
+
+	for i := range campaigns {
+		h.resolveCampaignCoverURL(c.Context(), &campaigns[i])
 	}
 
 	return response.OK(c, campaigns)
@@ -226,6 +343,10 @@ func (h *DonationHandler) ListPublicCampaigns(c *fiber.Ctx) error {
 		return err
 	}
 
+	for i := range campaigns {
+		h.resolveCampaignCoverURL(c.Context(), &campaigns[i])
+	}
+
 	return response.OK(c, campaigns)
 }
 
@@ -248,9 +369,30 @@ func (h *DonationHandler) UpdateCampaign(c *fiber.Ctx) error {
 	}
 
 	var req domain.UpdateDonationCampaignRequest
-	if err := c.BodyParser(&req); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+	var fileHeader *multipart.FileHeader
+	isMultipart := strings.Contains(strings.ToLower(c.Get("Content-Type")), "multipart/form-data")
+	if isMultipart {
+		if title := strings.TrimSpace(c.FormValue("title")); title != "" {
+			req.Title = &title
+		}
+		if targetStr := strings.TrimSpace(c.FormValue("target_amount")); targetStr != "" {
+			parsedTarget, parseErr := strconv.ParseInt(targetStr, 10, 64)
+			if parseErr != nil {
+				return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format target_amount tidak valid")
+			}
+			req.TargetAmount = &parsedTarget
+		}
+		if statusStr := strings.TrimSpace(c.FormValue("status")); statusStr != "" {
+			s := domain.DonationCampaignStatus(statusStr)
+			req.Status = &s
+		}
+		fileHeader = h.pickCampaignCoverFile(c)
+	} else {
+		if err := c.BodyParser(&req); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format payload JSON tidak valid")
+		}
 	}
+
 	if err := validator.ValidateStruct(&req); err != nil {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Data pembaruan kampanye tidak valid", err.Error())
 	}
@@ -264,11 +406,57 @@ func (h *DonationHandler) UpdateCampaign(c *fiber.Ctx) error {
 	if req.Status != nil {
 		camp.Status = *req.Status
 	}
+	if fileHeader != nil {
+		storedPath, statusCode, errCode, errMsg, uploadErr := h.uploadCampaignCoverFile(c.Context(), camp.ID, fileHeader)
+		if uploadErr != nil {
+			return response.Error(c, statusCode, errCode, errMsg)
+		}
+		camp.CoverImageURL = &storedPath
+	}
 
 	if err := h.donationRepo.UpdateCampaign(c.Context(), camp); err != nil {
 		return err
 	}
 
+	h.resolveCampaignCoverURL(c.Context(), camp)
+	return response.OK(c, camp)
+}
+
+// UploadCampaignCover handles multipart/form-data cover image upload for a donation campaign.
+func (h *DonationHandler) UploadCampaignCover(c *fiber.Ctx) error {
+	mosqueID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
+	}
+	campID, err := uuid.Parse(c.Params("cid"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID kampanye donasi tidak valid")
+	}
+
+	camp, err := h.donationRepo.GetCampaignByID(c.Context(), campID)
+	if err != nil {
+		return err
+	}
+	if camp.MosqueID != mosqueID {
+		return domain.ErrForbidden
+	}
+
+	fileHeader := h.pickCampaignCoverFile(c)
+	if fileHeader == nil {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Berkas foto wajib diunggah pada field 'file'")
+	}
+
+	storedPath, statusCode, errCode, errMsg, uploadErr := h.uploadCampaignCoverFile(c.Context(), camp.ID, fileHeader)
+	if uploadErr != nil {
+		return response.Error(c, statusCode, errCode, errMsg)
+	}
+
+	camp.CoverImageURL = &storedPath
+	if err := h.donationRepo.UpdateCampaign(c.Context(), camp); err != nil {
+		return err
+	}
+
+	h.resolveCampaignCoverURL(c.Context(), camp)
 	return response.OK(c, camp)
 }
 
