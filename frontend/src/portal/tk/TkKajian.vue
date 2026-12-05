@@ -17,6 +17,7 @@ import TkCard from './TkCard.vue'
 import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
+import TkImageUpload from './TkImageUpload.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
 
@@ -32,6 +33,7 @@ const draft = reactive({
   time: '19:30',
   quota: '',
   status: 'Draf' as EventStatus,
+  image: '',
 })
 const errors = reactive<Record<string, string>>({})
 
@@ -60,8 +62,17 @@ function openForm(e?: EventItem) {
           time: e.time,
           quota: e.quota ? String(e.quota) : '',
           status: e.status,
+          image: e.image ?? '',
         }
-      : { title: '', speaker: '', dateISO: '', time: '19:30', quota: '', status: 'Draf' },
+      : {
+          title: '',
+          speaker: '',
+          dateISO: '',
+          time: '19:30',
+          quota: '',
+          status: 'Draf',
+          image: '',
+        },
   )
   tab.value = 'detail'
   view.value = 'form'
@@ -88,6 +99,7 @@ async function save() {
       time: draft.time,
       quota,
       status: draft.status,
+      image: draft.image || undefined,
     },
     editingId.value,
   )
@@ -158,6 +170,12 @@ async function removeCurrent() {
           hint="Boleh kosong untuk Draf. Wajib diisi sebelum diterbitkan."
           ><input v-model="draft.quota" inputmode="numeric" placeholder="Contoh: 120"
         /></TkField>
+        <TkImageUpload
+          v-model="draft.image"
+          label="Poster kajian (opsional)"
+          hint="Tampil di daftar kajian dan halaman Jamaah."
+          style="grid-column: 1 / -1"
+        />
       </div>
       <div class="button-row">
         <TkBtn variant="outline" @click="view = 'list'">Batal</TkBtn>
@@ -209,6 +227,7 @@ async function removeCurrent() {
           <b>{{ dayOf(e.dateISO) }}</b
           ><span>{{ monthOf(e.dateISO) }}</span>
         </div>
+        <img v-if="e.image" :src="e.image" :alt="`Poster ${e.title}`" class="event-thumb" />
         <div class="event-info">
           <h2>{{ e.title }}</h2>
           <p>{{ e.speaker }} · {{ e.time.replace(':', '.') }} WIB · {{ fmtDate(e.dateISO) }}</p>

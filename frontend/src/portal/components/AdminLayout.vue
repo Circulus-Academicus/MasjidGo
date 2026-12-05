@@ -105,10 +105,6 @@ onBeforeUnmount(() => {
             <span><CheckCircle2 :size="15" /></span>
             <div><strong>Semua sistem normal</strong><small>Diperbarui 1 menit lalu</small></div>
           </div>
-          <button class="sidebar-jamaah" @click="goJamaah">
-            <ArrowLeft :size="18" /> Kembali ke Jamaah
-          </button>
-          <button @click="logout"><LogOut :size="18" /> Keluar</button>
           <small><LockKeyhole :size="12" /> Dilindungi enkripsi end-to-end</small>
         </div>
       </aside>
