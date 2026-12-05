@@ -9,7 +9,7 @@ const props = defineProps<{
   name: string
   email: string
   phone: string
-  city: string
+  city?: string
   joinedAt: string
   avatarUrl?: string
 }>()
@@ -21,20 +21,26 @@ const emit = defineEmits<{
 
 const initials = computed(() => getInitials(props.name))
 
-const biodata = computed<{ label: string; value: string; icon: IconName; amber?: boolean }[]>(() => [
-  { label: 'Email', value: props.email, icon: 'user' },
-  { label: 'Nomor telepon', value: props.phone, icon: 'clock' },
-  { label: 'Lokasi', value: props.city, icon: 'mapPin', amber: true },
-  { label: 'Bergabung sejak', value: props.joinedAt, icon: 'calendar' },
+const biodata = computed<{ label: string; value: string; icon: IconName }[]>(() => [
+  { label: 'Email', value: props.email || '-', icon: 'mail' },
+  { label: 'Nomor telepon', value: props.phone || '-', icon: 'phone' },
+  { label: 'Bergabung sejak', value: props.joinedAt || '-', icon: 'calendar' },
 ])
 </script>
 
 <template>
   <section class="card overflow-hidden">
+    <!-- Header Profil -->
     <div class="flex items-center gap-4 border-b border-primary-muted/70 bg-primary-soft/50 p-5">
-      <div class="group relative shrink-0">
+      <button
+        type="button"
+        class="group relative shrink-0 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label="Ubah foto profil"
+        title="Ubah foto profil"
+        @click="emit('changePhoto')"
+      >
         <span
-          class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-primary-dark text-lg font-extrabold text-white"
+          class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-primary-dark text-lg font-extrabold text-white transition group-hover:opacity-90"
         >
           <img
             v-if="avatarUrl"
@@ -45,22 +51,20 @@ const biodata = computed<{ label: string; value: string; icon: IconName; amber?:
           <template v-else>{{ initials }}</template>
         </span>
 
-        <button
-          type="button"
-          class="absolute -right-1.5 -bottom-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-dark text-white ring-2 ring-surface transition hover:bg-primary-hover"
-          aria-label="Ubah foto profil"
-          title="Ubah foto profil"
-          @click="emit('changePhoto')"
+        <!-- Overlay ikon kamera saat hover -->
+        <span
+          class="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 text-white opacity-0 transition group-hover:opacity-100"
         >
-          <AppIcon name="image" :size="13" />
-        </button>
-      </div>
+          <AppIcon name="image" :size="18" />
+        </span>
+      </button>
 
       <div class="min-w-0 flex-1">
         <h2 class="truncate text-lg font-bold text-text">{{ name }}</h2>
 
-        <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span class="badge badge-primary text-primary-dark">Jamaah terdaftar</span>
+
           <button
             type="button"
             class="text-[11px] font-semibold text-primary-dark transition hover:text-primary hover:underline"
@@ -68,6 +72,7 @@ const biodata = computed<{ label: string; value: string; icon: IconName; amber?:
           >
             {{ avatarUrl ? 'Ganti foto' : 'Tambah foto' }}
           </button>
+
           <button
             v-if="avatarUrl"
             type="button"
@@ -80,15 +85,15 @@ const biodata = computed<{ label: string; value: string; icon: IconName; amber?:
       </div>
     </div>
 
+    <!-- Daftar Biodata -->
     <dl class="space-y-3.5 p-5 text-sm">
-      <div v-for="item in biodata" :key="item.label" class="flex items-start gap-2.5">
+      <div v-for="item in biodata" :key="item.label" class="flex items-start gap-3">
         <span
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-          :class="item.amber ? 'bg-secondary-soft text-secondary' : 'bg-primary-soft text-primary-dark'"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-dark"
         >
           <AppIcon :name="item.icon" :size="14" />
         </span>
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           <dt class="text-[11px] text-text-muted">{{ item.label }}</dt>
           <dd class="truncate font-medium text-text">{{ item.value }}</dd>
         </div>

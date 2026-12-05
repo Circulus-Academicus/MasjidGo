@@ -101,7 +101,7 @@ async function submitRegister() {
     title="Buat akun baru"
     subtitle="Simpan tiket dan ikuti kegiatan masjid dengan lebih mudah."
   >
-    <form class="mt-5 space-y-3.5" novalidate @submit.prevent="submitRegister">
+    <form class="mt-6 space-y-3.5" novalidate @submit.prevent="submitRegister">
       <BaseInput
         id="register-name"
         v-model="form.name"
@@ -160,7 +160,7 @@ async function submitRegister() {
       <RecaptchaField ref="captchaRef" v-model="captchaToken" />
 
       <label
-        class="flex cursor-pointer items-start gap-2.5 pt-0.5 text-xs leading-relaxed text-text-secondary"
+        class="flex cursor-pointer items-start gap-2.5 pt-0.5 text-xs leading-relaxed font-medium text-text-secondary"
       >
         <input
           v-model="form.agreeToTerms"
@@ -176,7 +176,7 @@ async function submitRegister() {
 
       <button
         type="submit"
-        class="btn btn-primary btn-lg mt-1 w-full bg-primary-dark font-bold text-white shadow-xs transition hover:bg-primary-hover disabled:opacity-50"
+        class="btn btn-primary btn-lg mt-2 w-full bg-primary-dark text-sm font-bold tracking-tight text-white shadow-sm transition hover:bg-primary-hover disabled:opacity-50"
         :disabled="!canSubmit"
       >
         {{ isSubmitting ? 'Memproses…' : 'Buat akun' }}
@@ -184,14 +184,25 @@ async function submitRegister() {
       </button>
     </form>
 
-    <div class="mt-5 border-t border-border/80 pt-4 text-center text-sm text-text-secondary">
-      Sudah punya akun?
-      <RouterLink
-        :to="{ path: '/masuk', query: carryRedirect }"
-        class="ml-1 font-bold text-primary-dark underline-offset-4 transition hover:text-primary-hover hover:underline"
-      >
-        Masuk
-      </RouterLink>
+    <div class="mt-6 border-t border-border/80 pt-5 text-center text-xs text-text-secondary">
+      <p>
+        Sudah punya akun?
+        <RouterLink
+          :to="{ path: '/masuk', query: carryRedirect }"
+          class="ml-1 font-semibold text-primary-dark underline-offset-4 transition hover:text-primary-hover hover:underline"
+        >
+          Masuk
+        </RouterLink>
+      </p>
+
+      <p class="mt-3">
+        <RouterLink
+          to="/"
+          class="inline-flex items-center gap-1 font-medium text-text-muted transition hover:text-text"
+        >
+          ← Kembali ke beranda
+        </RouterLink>
+      </p>
     </div>
   </AuthLayout>
 </template>
