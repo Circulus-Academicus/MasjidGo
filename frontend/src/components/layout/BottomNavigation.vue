@@ -9,9 +9,9 @@ const route = useRoute()
 const auth = useAuthStore()
 </script>
 
-<template> 
+<template>
   <nav
-    class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md lg:hidden"
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-primary-dark shadow-lg lg:hidden"
     aria-label="Navigasi bawah"
   >
     <div
@@ -34,8 +34,8 @@ const auth = useAuthStore()
             class="relative flex h-7 w-9 items-center justify-center rounded-md transition-colors"
             :class="
               isNavItemActive(item, route.path)
-                ? 'bg-primary-soft text-primary group-hover:text-primary-dark'
-                : 'text-text-muted group-hover:bg-primary-soft/70 group-hover:text-primary-dark'
+                ? 'bg-white text-primary-dark shadow-xs'
+                : 'text-white/75 group-hover:bg-white/15 group-hover:text-white'
             "
           >
             <AppIcon
@@ -48,7 +48,7 @@ const auth = useAuthStore()
               <AppIcon
                 name="lock"
                 :size="10"
-                class="absolute -top-0.5 -right-0.5 rounded-full bg-surface text-text-muted transition-colors group-hover:text-primary-dark"
+                class="absolute -top-0.5 -right-0.5 rounded-full bg-primary-dark text-white/90 transition-colors group-hover:text-white"
                 aria-hidden="true"
               />
               <span class="sr-only">(perlu masuk)</span>
@@ -59,8 +59,8 @@ const auth = useAuthStore()
             class="w-full truncate text-center text-[10px] leading-none transition-colors"
             :class="
               isNavItemActive(item, route.path)
-                ? 'font-semibold text-primary group-hover:text-primary-dark'
-                : 'font-medium text-text-muted group-hover:text-primary-dark'
+                ? 'font-bold text-white'
+                : 'font-medium text-white/75 group-hover:text-white'
             "
           >
             {{ item.shortLabel ?? item.label }}
