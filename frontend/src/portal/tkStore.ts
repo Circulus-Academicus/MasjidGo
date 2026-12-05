@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue'
+﻿import { computed, reactive, ref } from 'vue'
 
 import { apiClient } from '@/services/apiClient'
 import type {
@@ -265,6 +265,8 @@ export type EventItem = {
   status: EventStatus
   registered: number
   attended: number
+  /** Poster kajian (data URL hasil unggah); kosong bila belum ada. */
+  image?: string
 }
 export type Participant = { id: string; name: string; phone: string; attended: boolean }
 
@@ -311,11 +313,11 @@ export async function loadEvents(): Promise<void> {
   }
 
   const res = await apiClient.get<ApiEvent[] | null>(`/events?mosque_id=${mosqueId}&limit=50`)
+
   if (!res.ok) return
 
   events.splice(0, events.length, ...(res.data ?? []).map(mapApiEvent))
 }
-
 export async function loadEventParticipants(eventId: string): Promise<void> {
   const mosqueId = getActiveMosqueId()
   if (!mosqueId) return
@@ -388,6 +390,8 @@ export type JumatProgram = {
   opensAt: string
   closesAt: string
   status: 'Berjalan' | 'Selesai'
+  /** Foto kegiatan (data URL hasil unggah); kosong bila belum ada. */
+  image?: string
 }
 
 export const jumatPrograms = reactive<JumatProgram[]>([])

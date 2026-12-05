@@ -9,6 +9,7 @@ import TkCard from './TkCard.vue'
 import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
+import TkImageUpload from './TkImageUpload.vue'
 import TkModal from './TkModal.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
@@ -24,6 +25,7 @@ const form = reactive({
   quota: '',
   opensAt: '11:30',
   closesAt: '13:30',
+  image: '',
 })
 const errors = reactive<Record<string, string>>({})
 
@@ -48,6 +50,7 @@ function openForm() {
     quota: '',
     opensAt: '11:30',
     closesAt: '13:30',
+    image: '',
   })
   open.value = true
 }
@@ -69,6 +72,7 @@ async function save() {
     quota,
     opensAt: form.opensAt,
     closesAt: form.closesAt,
+    image: form.image || undefined,
   })
   saving.value = false
   if (!res.ok) {
@@ -113,6 +117,7 @@ async function save() {
         >{{ p.status }}</TkPill
       >
     </div>
+    <img v-if="p.image" :src="p.image" :alt="`Foto ${p.title}`" class="campaign-banner" />
     <span>JUMAT BERKAH</span>
     <h2>{{ p.title }}</h2>
     <p>
@@ -159,6 +164,11 @@ async function save() {
       <TkField label="Klaim ditutup (WIB)" :error="errors.closesAt"
         ><input v-model="form.closesAt" type="time"
       /></TkField>
+      <TkImageUpload
+        v-model="form.image"
+        label="Foto kegiatan (opsional)"
+        hint="Tampil di halaman Jumat Berkah untuk Jamaah."
+      />
     </div>
     <template #footer>
       <TkBtn variant="outline" @click="open = false">Batal</TkBtn>
