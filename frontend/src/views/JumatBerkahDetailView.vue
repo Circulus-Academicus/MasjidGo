@@ -198,6 +198,8 @@ function handleOpenMaps() {
                   <AppIcon :name="cta[ctaState].icon" :size="17" />
                   {{ cta[ctaState].label }}
                 </button>
+                
+                  <p></p>
 
                   <JumatBerkahGuide :mosque-name="item.mosque" />
 

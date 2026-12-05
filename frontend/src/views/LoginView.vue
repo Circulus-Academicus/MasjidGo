@@ -160,15 +160,6 @@ async function submitLogin() {
           Daftar sekarang
         </RouterLink>
       </p>
-
-      <p class="mt-3">
-        <RouterLink
-          to="/"
-          class="inline-flex items-center gap-1 font-medium text-text-muted transition hover:text-text"
-        >
-          ← Kembali ke beranda
-        </RouterLink>
-      </p>
     </div>
   </AuthLayout>
 </template>
