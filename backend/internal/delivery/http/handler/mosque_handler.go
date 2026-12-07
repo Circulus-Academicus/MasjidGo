@@ -262,6 +262,22 @@ func (h *MosqueHandler) GetMosque(c *fiber.Ctx) error {
 		return err
 	}
 
+	if mosque.Status != domain.MosqueStatusVerified {
+		isAdmin := false
+		if role, ok := c.Locals("userRole").(domain.SystemRole); ok && role == domain.SystemRoleAdmin {
+			isAdmin = true
+		}
+		isMember := false
+		if !isAdmin {
+			if uid, ok := c.Locals("userID").(uuid.UUID); ok {
+				isMember = h.mosqueUc.IsMember(c.Context(), mosque.ID, uid)
+			}
+		}
+		if !isAdmin && !isMember {
+			return domain.ErrNotFound
+		}
+	}
+
 	h.resolveCoverImageURL(c.Context(), mosque)
 	return response.OK(c, mosque)
 }
@@ -317,6 +333,9 @@ func (h *MosqueHandler) ListMosques(c *fiber.Ctx) error {
 			filter.Limit = l
 		}
 	}
+
+	verified := domain.MosqueStatusVerified
+	filter.Status = &verified
 
 	mosques, err := h.mosqueUc.ListMosques(c.Context(), filter)
 	if err != nil {

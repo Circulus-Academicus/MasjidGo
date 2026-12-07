@@ -114,15 +114,18 @@ func (h *PrayerHandler) GetHyperlocalFeed(c *fiber.Ctx) error {
 	lng, _ := strconv.ParseFloat(lngStr, 64)
 	radius, _ := strconv.ParseFloat(radiusStr, 64)
 
+	verified := domain.MosqueStatusVerified
 	mosques, _ := h.mosqueRepo.List(c.Context(), domain.MosqueFilter{
 		Lat:      &lat,
 		Lng:      &lng,
 		RadiusKM: &radius,
+		Status:   &verified,
 		Limit:    10,
 	})
 
 	events, _, _ := h.eventRepo.List(c.Context(), domain.EventFilter{
-		Limit: 10,
+		VerifiedMosqueOnly: true,
+		Limit:              10,
 	})
 
 	return response.OK(c, fiber.Map{

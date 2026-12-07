@@ -404,6 +404,15 @@ func (h *DonationHandler) UpdateCampaign(c *fiber.Ctx) error {
 		camp.TargetAmount = *req.TargetAmount
 	}
 	if req.Status != nil {
+		if *req.Status == domain.DonationCampaignStatusActive {
+			mosque, err := h.mosqueRepo.GetByID(c.Context(), mosqueID)
+			if err != nil {
+				return domain.ErrNotFound
+			}
+			if mosque.Status != domain.MosqueStatusVerified {
+				return domain.ErrMosqueNotVerified
+			}
+		}
 		camp.Status = *req.Status
 	}
 	if fileHeader != nil {

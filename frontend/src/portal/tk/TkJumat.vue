@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { addJumat, finishJumat, jumatPrograms, notify, type JumatProgram } from '../tkStore'
+import { addJumat, finishJumat, jumatPrograms, notify, tk, type JumatProgram } from '../tkStore'
 import { fmtDate } from './format'
 import TkBtn from './TkBtn.vue'
 import TkCard from './TkCard.vue'
@@ -10,6 +10,7 @@ import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
 import TkImageUpload from './TkImageUpload.vue'
+import TkLocked from './TkLocked.vue'
 import TkModal from './TkModal.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
@@ -38,10 +39,12 @@ async function finish(p: JumatProgram) {
   notify('Kegiatan ditandai selesai.')
 }
 
+const isMosqueVerified = computed(() => tk.mosqueStatus === 'verified')
 const active = computed(() => jumatPrograms.find((p) => p.status === 'Berjalan'))
 const pct = (claimed: number, quota: number) => (quota ? Math.round((claimed / quota) * 100) : 0)
 
 function openForm() {
+  if (!isMosqueVerified.value) return
   Object.keys(errors).forEach((k) => delete errors[k])
   Object.assign(form, {
     title: 'Pembagian Nasi Jumat',
@@ -89,8 +92,13 @@ async function save() {
     title="Jumat Berkah"
     subtitle="Kelola pembagian konsumsi Jumat secara terpisah dari kegiatan kajian."
   >
-    <TkBtn icon="plus" @click="openForm">Buat kegiatan</TkBtn>
+    <TkBtn icon="plus" :disabled="!isMosqueVerified" @click="openForm">Buat kegiatan</TkBtn>
   </TkPageTitle>
+  <TkLocked
+    v-if="!isMosqueVerified"
+    text="Masjid harus terverifikasi KYC terlebih dahulu sebelum dapat membuat kegiatan Jumat Berkah."
+    cta="Lihat status KYC"
+  />
   <div class="cash-summary friday-summary">
     <TkCard
       ><span>Porsi disiapkan</span>

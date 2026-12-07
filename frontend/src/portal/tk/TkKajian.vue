@@ -8,6 +8,7 @@ import {
   notify,
   participants,
   saveEvent,
+  tk,
   type EventItem,
   type EventStatus,
 } from '../tkStore'
@@ -18,6 +19,7 @@ import TkEmpty from './TkEmpty.vue'
 import TkField from './TkField.vue'
 import TkIcon from './TkIcon.vue'
 import TkImageUpload from './TkImageUpload.vue'
+import TkLocked from './TkLocked.vue'
 import TkPageTitle from './TkPageTitle.vue'
 import TkPill from './TkPill.vue'
 
@@ -46,7 +48,10 @@ const monthOf = (iso: string) => MONTHS[Number(iso.split('-')[1]) - 1] ?? ''
 const dayOf = (iso: string) => String(Number(iso.split('-')[2] ?? ''))
 const tone = (s: EventStatus) => (s === 'Terbit' ? 'green' : s === 'Draf' ? 'orange' : 'gray')
 
+const isMosqueVerified = computed(() => tk.mosqueStatus === 'verified')
+
 function openForm(e?: EventItem) {
+  if (!e && !isMosqueVerified.value) return
   Object.keys(errors).forEach((k) => delete errors[k])
   editingId.value = e?.id
   if (e?.id) {
@@ -204,8 +209,13 @@ async function removeCurrent() {
 
   <template v-else>
     <TkPageTitle title="Kajian" subtitle="Kelola jadwal kajian, pemateri, dan peserta.">
-      <TkBtn icon="plus" @click="openForm()">Buat kajian</TkBtn>
+      <TkBtn icon="plus" :disabled="!isMosqueVerified" @click="openForm()">Buat kajian</TkBtn>
     </TkPageTitle>
+    <TkLocked
+      v-if="!isMosqueVerified"
+      text="Masjid harus terverifikasi KYC terlebih dahulu sebelum dapat membuat atau menerbitkan kajian."
+      cta="Lihat status KYC"
+    />
     <div class="filter-row">
       <label class="search"
         ><input

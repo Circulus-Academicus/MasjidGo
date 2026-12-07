@@ -82,12 +82,13 @@ type DynamicQRResponse struct {
 }
 
 type EventFilter struct {
-	MosqueID         *uuid.UUID
-	Status           *EventStatus
-	ModerationStatus *ModerationStatus
-	IncludeRemoved   bool
-	Limit            int
-	Cursor           *string
+	MosqueID           *uuid.UUID
+	Status             *EventStatus
+	ModerationStatus   *ModerationStatus
+	IncludeRemoved     bool
+	VerifiedMosqueOnly bool
+	Limit              int
+	Cursor             *string
 }
 
 type EventRepository interface {

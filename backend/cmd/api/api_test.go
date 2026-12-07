@@ -69,8 +69,8 @@ func setupTestApp(t *testing.T) (*fiber.App, *pgRepo.DB, *redisRepo.RedisClient,
 	authUc := usecase.NewAuthUsecase(userRepo, mosqueRepo, jwtManager, rClient, cfg)
 	mosqueUc := usecase.NewMosqueUsecase(mosqueRepo, userRepo)
 	dutyUc := usecase.NewDutyUsecase(dutyRepo, mosqueRepo)
-	eventUc := usecase.NewEventUsecase(eventRepo, rClient)
-	voucherUc := usecase.NewVoucherUsecase(voucherRepo, eventRepo, rClient)
+	eventUc := usecase.NewEventUsecase(eventRepo, mosqueRepo, rClient)
+	voucherUc := usecase.NewVoucherUsecase(voucherRepo, eventRepo, mosqueRepo, rClient)
 	scannerUc := usecase.NewScannerUsecase(eventRepo, voucherRepo, userRepo, rClient, mosqueRepo)
 	ledgerUc := usecase.NewLedgerUsecase(ledgerRepo, mosqueRepo)
 	notifUc := usecase.NewNotificationUsecase(notifRepo, dutyRepo)
@@ -125,9 +125,9 @@ func setupTestApp(t *testing.T) (*fiber.App, *pgRepo.DB, *redisRepo.RedisClient,
 	api.Get("/dzikir", prayerHandler.GetDzikir)
 	api.Get("/feed", prayerHandler.GetHyperlocalFeed)
 	api.Get("/mosques", mosqueHandler.ListMosques)
-	api.Get("/mosques/:id", mosqueHandler.GetMosque)
-	api.Get("/events", eventHandler.ListEvents)
-	api.Get("/events/:id", eventHandler.GetEvent)
+	api.Get("/mosques/:id", jwtManager.OptionalAuth(), mosqueHandler.GetMosque)
+	api.Get("/events", jwtManager.OptionalAuth(), eventHandler.ListEvents)
+	api.Get("/events/:id", jwtManager.OptionalAuth(), eventHandler.GetEvent)
 	api.Get("/donations/by-key/:idempotency_key", donationHandler.GetDonationByIdempotencyKey)
 
 	// Events & Vouchers
@@ -138,7 +138,7 @@ func setupTestApp(t *testing.T) (*fiber.App, *pgRepo.DB, *redisRepo.RedisClient,
 	api.Post("/vouchers/campaigns/:id/claims", jwtManager.Protected(), voucherHandler.ClaimVoucher)
 	api.Post("/voucher-campaigns/:id/claim", jwtManager.Protected(), voucherHandler.ClaimVoucher)
 	api.Get("/vouchers/claims/:id/qr", jwtManager.Protected(), voucherHandler.GetVoucherQR)
-	api.Get("/mosques/:id/voucher-campaigns", voucherHandler.ListMosqueCampaigns)
+	api.Get("/mosques/:id/voucher-campaigns", jwtManager.OptionalAuth(), voucherHandler.ListMosqueCampaigns)
 
 	// Scanner (2 separate endpoints)
 	scan := api.Group("/scan", jwtManager.Protected())

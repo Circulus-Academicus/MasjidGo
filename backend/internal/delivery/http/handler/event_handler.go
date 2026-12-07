@@ -113,6 +113,22 @@ func (h *EventHandler) GetEvent(c *fiber.Ctx) error {
 		return err
 	}
 
+	if event.Mosque != nil && event.Mosque.Status != domain.MosqueStatusVerified {
+		isAdmin := false
+		if role, ok := c.Locals("userRole").(domain.SystemRole); ok && role == domain.SystemRoleAdmin {
+			isAdmin = true
+		}
+		isMember := false
+		if !isAdmin {
+			if uid, ok := c.Locals("userID").(uuid.UUID); ok {
+				isMember = h.eventUc.IsMosqueMember(c.Context(), event.MosqueID, uid)
+			}
+		}
+		if !isAdmin && !isMember {
+			return domain.ErrNotFound
+		}
+	}
+
 	return response.OK(c, event)
 }
 
@@ -135,6 +151,24 @@ func (h *EventHandler) ListEvents(c *fiber.Ctx) error {
 	}
 	if cursor := c.Query("cursor"); cursor != "" {
 		filter.Cursor = &cursor
+	}
+
+	if filter.MosqueID == nil {
+		filter.VerifiedMosqueOnly = true
+	} else {
+		isAdmin := false
+		if role, ok := c.Locals("userRole").(domain.SystemRole); ok && role == domain.SystemRoleAdmin {
+			isAdmin = true
+		}
+		isMember := false
+		if !isAdmin {
+			if uid, ok := c.Locals("userID").(uuid.UUID); ok {
+				isMember = h.eventUc.IsMosqueMember(c.Context(), *filter.MosqueID, uid)
+			}
+		}
+		if !isAdmin && !isMember {
+			filter.VerifiedMosqueOnly = true
+		}
 	}
 
 	events, nextCursor, err := h.eventUc.ListEvents(c.Context(), filter)

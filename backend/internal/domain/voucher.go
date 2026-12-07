@@ -80,6 +80,7 @@ type VoucherRepository interface {
 	GetCampaignByID(ctx context.Context, id uuid.UUID) (*VoucherCampaign, error)
 	GetCampaignByEventID(ctx context.Context, eventID uuid.UUID) (*VoucherCampaign, error)
 	ListCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]VoucherCampaign, error)
+	ListPublicCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]VoucherCampaign, error)
 	UpdateCampaign(ctx context.Context, camp *VoucherCampaign) error
 	UpdateCampaignStatus(ctx context.Context, id uuid.UUID, status CampaignStatus) error
 	IncrementQuotaClaimed(ctx context.Context, id uuid.UUID) error
