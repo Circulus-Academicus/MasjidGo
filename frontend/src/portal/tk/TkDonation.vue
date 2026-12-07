@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -88,9 +88,11 @@ function closeCreateModal() {
   clearCoverSelection()
 }
 
+const isMosqueVerified = computed(() => tk.mosqueStatus === 'verified')
+
 function openCreate() {
   // Aturan: kampanye hanya untuk masjid yang sudah terverifikasi.
-  if (tk.kycStatus !== 'approved') {
+  if (!isMosqueVerified.value) {
     needKyc.value = true
     return
   }
@@ -147,8 +149,13 @@ onBeforeUnmount(() => {
 
 <template>
   <TkPageTitle title="Kampanye Donasi" subtitle="Galang dukungan jamaah untuk kebutuhan masjid.">
-    <TkBtn icon="plus" @click="openCreate">Buat kampanye</TkBtn>
+    <TkBtn icon="plus" :disabled="!isMosqueVerified" @click="openCreate">Buat kampanye</TkBtn>
   </TkPageTitle>
+  <TkLocked
+    v-if="!isMosqueVerified"
+    text="Masjid harus terverifikasi KYC terlebih dahulu sebelum dapat membuat kampanye donasi."
+    cta="Lihat status KYC"
+  />
   <TkCard v-for="c in campaigns" :key="c.id" class="campaign">
     <div v-if="c.coverImageUrl" class="campaign-cover">
       <img :src="c.coverImageUrl" :alt="`Sampul kampanye ${c.title}`" />
@@ -177,11 +184,6 @@ onBeforeUnmount(() => {
     </div>
   </TkCard>
   <TkEmpty v-if="!campaigns.length" mode="empty" @reset="openCreate" />
-  <TkLocked
-    v-if="tk.kycStatus !== 'approved'"
-    text="Fitur donasi aktif setelah masjid terverifikasi."
-    cta="Lihat status KYC"
-  />
 
   <TkModal
     :open="open"

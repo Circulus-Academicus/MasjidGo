@@ -15,22 +15,43 @@ import (
 type VoucherUsecase struct {
 	voucherRepo domain.VoucherRepository
 	eventRepo   domain.EventRepository
+	mosqueRepo  domain.MosqueRepository
 	redis       *redisRepo.RedisClient
 }
 
 func NewVoucherUsecase(
 	voucherRepo domain.VoucherRepository,
 	eventRepo domain.EventRepository,
+	mosqueRepo domain.MosqueRepository,
 	redis *redisRepo.RedisClient,
 ) *VoucherUsecase {
 	return &VoucherUsecase{
 		voucherRepo: voucherRepo,
 		eventRepo:   eventRepo,
+		mosqueRepo:  mosqueRepo,
 		redis:       redis,
 	}
 }
 
+func (u *VoucherUsecase) IsMosqueMember(ctx context.Context, mosqueID, userID uuid.UUID) bool {
+	if u.mosqueRepo == nil {
+		return false
+	}
+	member, err := u.mosqueRepo.GetMember(ctx, mosqueID, userID)
+	return err == nil && member != nil
+}
+
 func (u *VoucherUsecase) CreateCampaign(ctx context.Context, mosqueID uuid.UUID, eventID *uuid.UUID, req *domain.CreateVoucherCampaignRequest) (*domain.VoucherCampaign, error) {
+	if u.mosqueRepo != nil {
+		mosque, err := u.mosqueRepo.GetByID(ctx, mosqueID)
+		if err != nil {
+			return nil, err
+		}
+		if mosque.Status != domain.MosqueStatusVerified {
+			return nil, domain.ErrMosqueNotVerified
+		}
+	}
+
 	if eventID == nil && req.EventID != nil {
 		eventID = req.EventID
 	}
@@ -106,6 +127,10 @@ func (u *VoucherUsecase) ListCampaignsByMosque(ctx context.Context, mosqueID uui
 	return u.voucherRepo.ListCampaignsByMosqueID(ctx, mosqueID)
 }
 
+func (u *VoucherUsecase) ListPublicCampaignsByMosque(ctx context.Context, mosqueID uuid.UUID) ([]domain.VoucherCampaign, error) {
+	return u.voucherRepo.ListPublicCampaignsByMosqueID(ctx, mosqueID)
+}
+
 func (u *VoucherUsecase) GetCampaign(ctx context.Context, id uuid.UUID) (*domain.VoucherCampaign, error) {
 	return u.voucherRepo.GetCampaignByID(ctx, id)
 }
@@ -139,6 +164,15 @@ func (u *VoucherUsecase) UpdateCampaign(ctx context.Context, mosqueID, campaignI
 		camp.ClaimOpensAt = *req.ClaimOpensAt
 	}
 	if req.Status != nil {
+		if (*req.Status == domain.CampaignStatusOpen || *req.Status == domain.CampaignStatusScheduled) && u.mosqueRepo != nil {
+			mosque, err := u.mosqueRepo.GetByID(ctx, mosqueID)
+			if err != nil {
+				return nil, err
+			}
+			if mosque.Status != domain.MosqueStatusVerified {
+				return nil, domain.ErrMosqueNotVerified
+			}
+		}
 		camp.Status = *req.Status
 	}
 

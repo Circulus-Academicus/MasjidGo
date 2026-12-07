@@ -107,14 +107,26 @@ func (r *VoucherRepository) GetCampaignByEventID(ctx context.Context, eventID uu
 }
 
 func (r *VoucherRepository) ListCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]domain.VoucherCampaign, error) {
+	return r.listCampaignsByMosqueID(ctx, mosqueID, false)
+}
+
+func (r *VoucherRepository) ListPublicCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID) ([]domain.VoucherCampaign, error) {
+	return r.listCampaignsByMosqueID(ctx, mosqueID, true)
+}
+
+func (r *VoucherRepository) listCampaignsByMosqueID(ctx context.Context, mosqueID uuid.UUID, verifiedOnly bool) ([]domain.VoucherCampaign, error) {
 	query := `
 		SELECT vc.id, COALESCE(vc.mosque_id, e.mosque_id), vc.event_id, vc.title, vc.sponsor_name, vc.quota_total, vc.quota_claimed, vc.claim_opens_at, vc.status,
 		       e.id, e.mosque_id, e.title, e.speaker, e.starts_at, e.quota, e.status, e.moderation_status
 		FROM voucher_campaigns vc
 		LEFT JOIN events e ON e.id = vc.event_id
-		WHERE vc.mosque_id = $1 OR e.mosque_id = $1
-		ORDER BY vc.claim_opens_at DESC
+		JOIN mosques m ON m.id = COALESCE(vc.mosque_id, e.mosque_id)
+		WHERE (vc.mosque_id = $1 OR e.mosque_id = $1)
 	`
+	if verifiedOnly {
+		query += ` AND m.status = 'verified'`
+	}
+	query += ` ORDER BY vc.claim_opens_at DESC`
 	rows, err := r.pool.Query(ctx, query, mosqueID)
 	if err != nil {
 		return nil, err

@@ -88,7 +88,23 @@ func (h *VoucherHandler) ListMosqueCampaigns(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Format ID masjid tidak valid")
 	}
 
-	campaigns, err := h.voucherUc.ListCampaignsByMosque(c.Context(), mosqueID)
+	isAdmin := false
+	if role, ok := c.Locals("userRole").(domain.SystemRole); ok && role == domain.SystemRoleAdmin {
+		isAdmin = true
+	}
+	isMember := false
+	if !isAdmin {
+		if uid, ok := c.Locals("userID").(uuid.UUID); ok {
+			isMember = h.voucherUc.IsMosqueMember(c.Context(), mosqueID, uid)
+		}
+	}
+
+	var campaigns []domain.VoucherCampaign
+	if isAdmin || isMember {
+		campaigns, err = h.voucherUc.ListCampaignsByMosque(c.Context(), mosqueID)
+	} else {
+		campaigns, err = h.voucherUc.ListPublicCampaignsByMosque(c.Context(), mosqueID)
+	}
 	if err != nil {
 		return err
 	}

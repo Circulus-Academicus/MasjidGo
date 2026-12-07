@@ -167,6 +167,10 @@ func (r *EventRepository) List(ctx context.Context, filter domain.EventFilter) (
 		sb.WriteString(" AND e.moderation_status != 'removed'")
 	}
 
+	if filter.VerifiedMosqueOnly {
+		sb.WriteString(" AND m.status = 'verified'")
+	}
+
 	if filter.Cursor != nil && *filter.Cursor != "" {
 		curTime, err := time.Parse(time.RFC3339Nano, *filter.Cursor)
 		if err == nil {

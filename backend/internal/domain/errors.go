@@ -48,7 +48,7 @@ var (
 	ErrEmailNotVerified         = NewAppError(403, "EMAIL_NOT_VERIFIED", "Akun belum mengklik tautan verifikasi email")
 	ErrVerificationTokenInvalid = NewAppError(400, "VERIFICATION_TOKEN_INVALID", "Tautan aktivasi email tidak valid atau sudah kedaluwarsa")
 	ErrCaptchaInvalid           = NewAppError(400, "CAPTCHA_INVALID", "Validasi token CAPTCHA gagal")
-	ErrMosqueNotVerified        = NewAppError(403, "MOSQUE_NOT_VERIFIED", "Masjid belum berstatus verified")
+	ErrMosqueNotVerified        = NewAppError(403, "MOSQUE_NOT_VERIFIED", "Masjid harus terverifikasi KYC terlebih dahulu")
 	ErrRateLimited              = NewAppError(429, "RATE_LIMITED", "Melebihi batas frekuensi permintaan")
 	ErrExcelValidationError     = NewAppError(422, "EXCEL_VALIDATION_ERROR", "Data file Excel tidak valid")
 )

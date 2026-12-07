@@ -86,6 +86,11 @@ func (u *MosqueUsecase) GetMosqueByID(ctx context.Context, id uuid.UUID) (*domai
 	return u.mosqueRepo.GetByID(ctx, id)
 }
 
+func (u *MosqueUsecase) IsMember(ctx context.Context, mosqueID, userID uuid.UUID) bool {
+	member, err := u.mosqueRepo.GetMember(ctx, mosqueID, userID)
+	return err == nil && member != nil
+}
+
 func (u *MosqueUsecase) UpdateMosque(ctx context.Context, id uuid.UUID, req *domain.UpdateMosqueRequest) (*domain.Mosque, error) {
 	mosque, err := u.mosqueRepo.GetByID(ctx, id)
 	if err != nil {

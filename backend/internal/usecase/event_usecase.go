@@ -13,18 +13,38 @@ import (
 )
 
 type EventUsecase struct {
-	eventRepo domain.EventRepository
-	redis     *redisRepo.RedisClient
+	eventRepo  domain.EventRepository
+	mosqueRepo domain.MosqueRepository
+	redis      *redisRepo.RedisClient
 }
 
-func NewEventUsecase(eventRepo domain.EventRepository, redis *redisRepo.RedisClient) *EventUsecase {
+func NewEventUsecase(eventRepo domain.EventRepository, mosqueRepo domain.MosqueRepository, redis *redisRepo.RedisClient) *EventUsecase {
 	return &EventUsecase{
-		eventRepo: eventRepo,
-		redis:     redis,
+		eventRepo:  eventRepo,
+		mosqueRepo: mosqueRepo,
+		redis:      redis,
 	}
 }
 
+func (u *EventUsecase) IsMosqueMember(ctx context.Context, mosqueID, userID uuid.UUID) bool {
+	if u.mosqueRepo == nil {
+		return false
+	}
+	member, err := u.mosqueRepo.GetMember(ctx, mosqueID, userID)
+	return err == nil && member != nil
+}
+
 func (u *EventUsecase) CreateEvent(ctx context.Context, mosqueID uuid.UUID, req *domain.CreateEventRequest) (*domain.Event, error) {
+	if u.mosqueRepo != nil {
+		mosque, err := u.mosqueRepo.GetByID(ctx, mosqueID)
+		if err != nil {
+			return nil, err
+		}
+		if mosque.Status != domain.MosqueStatusVerified {
+			return nil, domain.ErrMosqueNotVerified
+		}
+	}
+
 	eventID, err := uuid.NewV7()
 	if err != nil {
 		return nil, err
@@ -76,6 +96,15 @@ func (u *EventUsecase) UpdateEvent(ctx context.Context, id uuid.UUID, req *domai
 		event.Quota = *req.Quota
 	}
 	if req.Status != nil {
+		if *req.Status == domain.EventStatusPublished && u.mosqueRepo != nil {
+			mosque, err := u.mosqueRepo.GetByID(ctx, event.MosqueID)
+			if err != nil {
+				return nil, err
+			}
+			if mosque.Status != domain.MosqueStatusVerified {
+				return nil, domain.ErrMosqueNotVerified
+			}
+		}
 		event.Status = *req.Status
 	}
 

@@ -67,8 +67,8 @@ func main() {
 	authUc := usecase.NewAuthUsecase(userRepo, mosqueRepo, jwtManager, rClient, cfg)
 	mosqueUc := usecase.NewMosqueUsecase(mosqueRepo, userRepo)
 	dutyUc := usecase.NewDutyUsecase(dutyRepo, mosqueRepo)
-	eventUc := usecase.NewEventUsecase(eventRepo, rClient)
-	voucherUc := usecase.NewVoucherUsecase(voucherRepo, eventRepo, rClient)
+	eventUc := usecase.NewEventUsecase(eventRepo, mosqueRepo, rClient)
+	voucherUc := usecase.NewVoucherUsecase(voucherRepo, eventRepo, mosqueRepo, rClient)
 	scannerUc := usecase.NewScannerUsecase(eventRepo, voucherRepo, userRepo, rClient, mosqueRepo)
 	ledgerUc := usecase.NewLedgerUsecase(ledgerRepo, mosqueRepo)
 	notifUc := usecase.NewNotificationUsecase(notifRepo, dutyRepo)
@@ -189,13 +189,13 @@ func main() {
 	api.Get("/feed", prayerHandler.GetHyperlocalFeed)
 
 	api.Get("/mosques", mosqueHandler.ListMosques)
-	api.Get("/mosques/:id", mosqueHandler.GetMosque)
+	api.Get("/mosques/:id", jwtManager.OptionalAuth(), mosqueHandler.GetMosque)
 	api.Get("/mosques/:id/donation-campaigns", donationHandler.ListCampaigns)
 	api.Get("/mosques/:id/ledger/summary", ledgerHandler.GetPublicSummary)
 	api.Get("/donation-campaigns", donationHandler.ListPublicCampaigns)
 
-	api.Get("/events", eventHandler.ListEvents)
-	api.Get("/events/:id", eventHandler.GetEvent)
+	api.Get("/events", jwtManager.OptionalAuth(), eventHandler.ListEvents)
+	api.Get("/events/:id", jwtManager.OptionalAuth(), eventHandler.GetEvent)
 
 	api.Get("/donations/by-key/:idempotency_key", donationHandler.GetDonationByIdempotencyKey)
 	api.Post("/upload", jwtManager.OptionalAuth(), mosqueHandler.UploadFile)
@@ -210,7 +210,7 @@ func main() {
 	api.Post("/vouchers/campaigns/:id/claims", jwtManager.Protected(), voucherHandler.ClaimVoucher)
 	api.Post("/voucher-campaigns/:id/claim", jwtManager.Protected(), voucherHandler.ClaimVoucher)
 	api.Get("/vouchers/claims/:id/qr", jwtManager.Protected(), voucherHandler.GetVoucherQR)
-	api.Get("/mosques/:id/voucher-campaigns", voucherHandler.ListMosqueCampaigns)
+	api.Get("/mosques/:id/voucher-campaigns", jwtManager.OptionalAuth(), voucherHandler.ListMosqueCampaigns)
 
 	// Donation: anonymous requires CAPTCHA (handled in usecase), requires Idempotency-Key
 	api.Post("/donations", jwtManager.OptionalAuth(), middleware.RequireIdempotencyKey(), donationHandler.CreateDonation)
