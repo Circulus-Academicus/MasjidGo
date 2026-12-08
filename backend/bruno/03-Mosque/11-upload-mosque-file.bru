@@ -1,0 +1,25 @@
+meta {
+  name: Upload Mosque File
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/upload
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:multipart-form {
+  file: @file(sample-doc.pdf)
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.path: isDefined
+  res.body.data.url: isDefined
+}

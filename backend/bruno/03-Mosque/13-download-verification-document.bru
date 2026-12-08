@@ -1,0 +1,19 @@
+meta {
+  name: Download Mosque Verification Document
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/verification/document
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+assert {
+  res.status: eq 200
+}

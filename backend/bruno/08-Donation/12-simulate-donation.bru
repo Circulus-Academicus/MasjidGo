@@ -1,0 +1,16 @@
+meta {
+  name: Simulate Donation Payment
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/donations/{{donationId}}/simulate
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: isDefined
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Upload Donation Campaign Cover
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/donation-campaigns/{{donCampId}}/cover
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:multipart-form {
+  file: @file(sample-cover.png)
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: isDefined
+}

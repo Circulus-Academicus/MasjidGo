@@ -1,0 +1,19 @@
+meta {
+  name: Download Verification Document (Admin)
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/verifications/{{verifId}}/document
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+}
