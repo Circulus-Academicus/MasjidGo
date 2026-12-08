@@ -1,0 +1,26 @@
+meta {
+  name: Update Event (Takmir)
+  type: http
+  seq: 15
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/mosques/{{mosqueId}}/events/{{eventId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "title": "Kajian Akbar Bulanan (Updated)"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: isDefined
+}

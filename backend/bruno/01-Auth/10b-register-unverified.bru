@@ -1,0 +1,34 @@
+meta {
+  name: Register Unverified User (for Resend Test)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/register
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  const ts = Date.now();
+  const email = `unverified.${ts}@masjidgo.test`;
+  const phone = `+62819${String(ts).slice(-8)}`;
+  bru.setVar("unverifiedEmail", email);
+  bru.setEnvVar("unverifiedEmail", email);
+  bru.setVar("unverifiedPhone", phone);
+}
+
+body:json {
+  {
+    "name": "Unverified Test",
+    "phone": "{{unverifiedPhone}}",
+    "email": "{{unverifiedEmail}}",
+    "password": "password123"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.user_id: isDefined
+}

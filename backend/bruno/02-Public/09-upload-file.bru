@@ -1,0 +1,31 @@
+meta {
+  name: Upload Public File
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/upload
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:multipart-form {
+  file: @file(sample-doc.pdf)
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.path) {
+    bru.setEnvVar("uploadedKycPath", res.body.data.path);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.path: isDefined
+  res.body.data.url: isDefined
+}

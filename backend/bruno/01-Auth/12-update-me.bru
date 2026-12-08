@@ -1,0 +1,26 @@
+meta {
+  name: Update Profile Me
+  type: http
+  seq: 13
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/me
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{takmirToken}}
+}
+
+body:json {
+  {
+    "name": "Takmir MasjidGo"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: isDefined
+}

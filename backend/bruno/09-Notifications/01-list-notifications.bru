@@ -11,7 +11,13 @@ get {
 }
 
 auth:bearer {
-  token: {{jamaahToken}}
+  token: {{takmirToken}}
+}
+
+script:post-response {
+  if (res.body && res.body.data && res.body.data.notifications && res.body.data.notifications.length > 0) {
+    bru.setEnvVar("notifId", res.body.data.notifications[0].id);
+  }
 }
 
 assert {

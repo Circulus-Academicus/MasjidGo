@@ -1,0 +1,20 @@
+meta {
+  name: Restore Event (Admin)
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/moderation/events/{{eventId}}/restore
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.message: isDefined
+}

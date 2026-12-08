@@ -13,3 +13,7 @@ get {
 auth:bearer {
   token: {{token}}
 }
+
+assert {
+  res.status: eq 200
+}

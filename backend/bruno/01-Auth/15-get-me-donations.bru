@@ -1,0 +1,20 @@
+meta {
+  name: Get My Donations
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me/donations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jamaahToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isDefined
+}
