@@ -65,6 +65,9 @@ if [[ ! -d "${BACKUP_PATH}" ]]; then
   fi
 fi
 
+# Preserve CLI-provided DB_DSN before sourcing .env
+PRESET_DB_DSN="${DB_DSN:-}"
+
 # Load .env if present
 if [[ -f "${PROJECT_ROOT}/.env" ]]; then
   set -a
@@ -73,11 +76,16 @@ if [[ -f "${PROJECT_ROOT}/.env" ]]; then
   set +a
 fi
 
+DB_DSN="${PRESET_DB_DSN:-${DB_DSN:-}}"
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 DB_USER="${DB_USER:-appuser}"
 DB_PASSWORD="${DB_PASSWORD:-secretpassword}"
 DB_NAME="${TARGET_DB:-${DB_NAME:-appdb}}"
+TARGET_LABEL="${DB_NAME}"
+if [[ -n "${DB_DSN}" ]]; then
+  TARGET_LABEL="DB_DSN"
+fi
 
 LOG_FILE="${BACKUP_BASE_DIR}/restore.log"
 mkdir -p "${BACKUP_BASE_DIR}"
@@ -88,7 +96,7 @@ log() {
   echo "${msg}" >> "${LOG_FILE}"
 }
 
-log "=== Starting MasjidGo Restore from ${BACKUP_PATH} (mode=${MODE}, target_db=${DB_NAME}) ==="
+log "=== Starting MasjidGo Restore from ${BACKUP_PATH} (mode=${MODE}, target=${TARGET_LABEL}) ==="
 
 # 1. Verify SHA-256 checksums
 if [[ ! -f "${BACKUP_PATH}/SHA256SUMS" ]]; then
@@ -104,7 +112,7 @@ log "Verifying backup integrity (SHA256SUMS)..."
 log "Checksum verification passed."
 
 if [[ "${AUTO_CONFIRM}" != "true" ]]; then
-  read -r -p "Restore will overwrite target (${MODE}, DB=${DB_NAME}). Continue? [y/N] " confirm
+  read -r -p "Restore will overwrite target (${MODE}, DB=${TARGET_LABEL}). Continue? [y/N] " confirm
   if [[ ! "${confirm}" =~ ^[Yy]$ ]]; then
     log "Restore cancelled by user."
     exit 0
@@ -119,36 +127,47 @@ if [[ "${MODE}" == "all" || "${MODE}" == "db-only" ]]; then
     exit 1
   fi
 
-  PG_CONTAINER=""
-  if command -v docker >/dev/null 2>&1; then
-    if docker compose -f "${PROJECT_ROOT}/docker-compose.yml" ps --status running -q postgres >/dev/null 2>&1; then
-      PG_CONTAINER="$(docker compose -f "${PROJECT_ROOT}/docker-compose.yml" ps --status running -q postgres | head -n1)"
+  if [[ -n "${DB_DSN}" ]]; then
+    if ! command -v pg_restore >/dev/null 2>&1; then
+      log "ERROR: local pg_restore is required when using DB_DSN."
+      exit 1
     fi
-    if [[ -z "${PG_CONTAINER}" ]]; then
-      PG_CONTAINER="$(docker ps --filter "name=postgres" --filter "status=running" -q | head -n1 || true)"
-    fi
-  fi
-
-  if [[ -n "${PG_CONTAINER}" ]]; then
-    log "Restoring database '${DB_NAME}' inside Docker container (${PG_CONTAINER})..."
-    # Ensure target DB exists if restoring to a separate test DB
-    docker exec -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
-      psql -U "${DB_USER}" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'" | grep -q 1 || \
-      docker exec -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
-        psql -U "${DB_USER}" -d postgres -c "CREATE DATABASE \"${DB_NAME}\";"
-
-    docker exec -i -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
-      pg_restore -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists --no-owner --no-acl < "${DB_DUMP_FILE}"
-  elif command -v pg_restore >/dev/null 2>&1; then
-    log "Restoring database '${DB_NAME}' on host (${DB_HOST}:${DB_PORT})..."
-    PGPASSWORD="${DB_PASSWORD}" pg_restore \
-      -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
+    log "Restoring database via DB_DSN..."
+    pg_restore \
+      --dbname="${DB_DSN}" \
       --clean --if-exists --no-owner --no-acl "${DB_DUMP_FILE}"
   else
-    log "ERROR: Neither running PostgreSQL Docker container nor local pg_restore found."
-    exit 1
+    PG_CONTAINER=""
+    if command -v docker >/dev/null 2>&1; then
+      if docker compose -f "${PROJECT_ROOT}/docker-compose.yml" ps --status running -q postgres >/dev/null 2>&1; then
+        PG_CONTAINER="$(docker compose -f "${PROJECT_ROOT}/docker-compose.yml" ps --status running -q postgres | head -n1)"
+      fi
+      if [[ -z "${PG_CONTAINER}" ]]; then
+        PG_CONTAINER="$(docker ps --filter "name=postgres" --filter "status=running" -q | head -n1 || true)"
+      fi
+    fi
+
+    if [[ -n "${PG_CONTAINER}" ]]; then
+      log "Restoring database '${DB_NAME}' inside Docker container (${PG_CONTAINER})..."
+      # Ensure target DB exists if restoring to a separate test DB
+      docker exec -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
+        psql -U "${DB_USER}" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'" | grep -q 1 || \
+        docker exec -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
+          psql -U "${DB_USER}" -d postgres -c "CREATE DATABASE \"${DB_NAME}\";"
+
+      docker exec -i -e PGPASSWORD="${DB_PASSWORD}" "${PG_CONTAINER}" \
+        pg_restore -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists --no-owner --no-acl < "${DB_DUMP_FILE}"
+    elif command -v pg_restore >/dev/null 2>&1; then
+      log "Restoring database '${DB_NAME}' on host (${DB_HOST}:${DB_PORT})..."
+      PGPASSWORD="${DB_PASSWORD}" pg_restore \
+        -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
+        --clean --if-exists --no-owner --no-acl "${DB_DUMP_FILE}"
+    else
+      log "ERROR: Neither running PostgreSQL Docker container nor local pg_restore found."
+      exit 1
+    fi
   fi
-  log "Database restore completed for '${DB_NAME}'."
+  log "Database restore completed for '${TARGET_LABEL}'."
 fi
 
 # 3. Files Restore (uploads & project files)
