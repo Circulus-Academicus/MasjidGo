@@ -73,7 +73,7 @@ func NewCORS(allowedOrigins ...string) fiber.Handler {
 	return cors.New(cors.Config{
 		AllowOrigins:     allowOrigins,
 		AllowMethods:     "GET,POST,HEAD,PUT,DELETE,PATCH,OPTIONS",
-		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,Idempotency-Key,X-Captcha-Token",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,Idempotency-Key,X-Captcha-Token,X-Callback-Token,X-Callback-Signature,X-Gateway-Provider,X-Event-Id",
 		ExposeHeaders:    "Content-Length,Idempotency-Key",
 		AllowCredentials: allowOrigins != "*",
 	})

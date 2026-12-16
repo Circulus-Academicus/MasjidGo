@@ -140,10 +140,22 @@ func main() {
 
 	app.Use(recover.New())
 	app.Use(logger.New())
-	app.Use(middleware.NewCORS(cfg.FrontendURL, cfg.TakmirURL, cfg.CORSOrigins))
+	corsInputs := []string{cfg.FrontendURL, cfg.TakmirURL, cfg.CORSOrigins}
+	if cfg.CORSOrigins != "*" {
+		corsInputs = append(corsInputs,
+			fmt.Sprintf("http://localhost:%s", cfg.AppPort),
+			fmt.Sprintf("http://127.0.0.1:%s", cfg.AppPort),
+		)
+	}
+	app.Use(middleware.NewCORS(corsInputs...))
 
 	// Static files for uploads
 	app.Static("/uploads", cfg.UploadDir)
+
+	// Interactive API Documentation (Public, no JWT middleware)
+	docsHandler := handler.NewDocsHandler()
+	app.Get("/openapi.yaml", docsHandler.ServeOpenAPISpec)
+	app.Get("/docs", docsHandler.ServeScalarUI)
 
 	// Health check
 	app.Get("/health", func(c *fiber.Ctx) error {

@@ -1,0 +1,3556 @@
+openapi: 3.0.3
+info:
+  title: MasjidGo API
+  version: 1.0.0
+  description: |
+    Dokumentasi API interaktif untuk platform ekosistem masjid **MasjidGo**.
+    Mencakup autentikasi, profil jamaah, jadwal sholat & arah kiblat, direktori masjid,
+    kajian & tiket QR dinamis, voucher Jumat Berkah, donasi & webhook Xendit,
+    buku kas (ledger), jadwal petugas sholat, scanner panitia, serta panel Admin Pusat.
+
+    ### Format Response Standar
+    - **Sukses**: `{ "data": <object|array>, "meta": { "next_cursor": "...", "total": 100 } }`
+    - **Error**: `{ "error": { "code": "ERROR_CODE", "message": "Pesan error", "details": {} } }`
+  contact:
+    name: Tim Backend MasjidGo (K04)
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Development Server
+  - url: https://api.masjidgo.example.com/api/v1
+    description: Production Server (Placeholder)
+
+tags:
+  - name: Auth
+    description: Registrasi, verifikasi email, login, refresh token, logout, dan reset kata sandi.
+  - name: Publik & Jamaah
+    description: Endpoint publik (jadwal sholat, kiblat, dzikir, feed, direktori masjid/kajian) serta aksi jamaah (RSVP tiket, klaim voucher, upload).
+  - name: Profil & Riwayat (/me)
+    description: Manajemen profil pengguna terautentikasi, daftar masjid yang dikelola, tiket, voucher, donasi, dan notifikasi.
+  - name: Donasi & Webhook Xendit
+    description: Kampanye donasi publik, pembuatan transaksi donasi (wajib Idempotency-Key), simulasi, dan webhook Xendit.
+  - name: Operasional Takmir
+    description: Manajemen masjid, verifikasi KYC, pengurus takmir, kajian, kampanye voucher, buku kas (ledger), jadwal petugas, dan kampanye donasi.
+  - name: Scanner Tiket & Voucher
+    description: Pemindaian QR dinamis untuk check-in kajian dan redeem voucher Jumat Berkah oleh panitia/takmir.
+  - name: Admin Pusat
+    description: Endpoint khusus administrator pusat untuk persetujuan KYC masjid, moderasi kajian, manajemen pengguna, webhook replay, dan statistik platform.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT Access Token yang diperoleh dari endpoint `/auth/login` atau `/auth/refresh`.
+    CallbackTokenAuth:
+      type: apiKey
+      in: header
+      name: x-callback-token
+      description: Verification token webhook dari dashboard Xendit (header `x-callback-token`).
+
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Kunci unik idempotensi untuk mencegah duplikasi transaksi donasi.
+      schema:
+        type: string
+        example: key-1734112980000
+    CaptchaTokenHeader:
+      name: X-Captcha-Token
+      in: header
+      required: false
+      description: Token Cloudflare Turnstile / CAPTCHA (wajib jika `CAPTCHA_ENABLED=true`). Dapat juga dikirim pada field `captcha_token` di body JSON.
+      schema:
+        type: string
+        example: 0.turnstile-token-example
+    MosqueIDParam:
+      name: id
+      in: path
+      required: true
+      description: UUID masjid.
+      schema:
+        type: string
+        format: uuid
+        example: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+    EventIDParam:
+      name: eid
+      in: path
+      required: true
+      description: UUID kajian/event.
+      schema:
+        type: string
+        format: uuid
+        example: 01950a1b-4444-7e4f-8a9b-0c1d2e3f4a5b
+    CampaignIDParam:
+      name: cid
+      in: path
+      required: true
+      description: UUID kampanye (donasi/voucher).
+      schema:
+        type: string
+        format: uuid
+        example: 01950a1b-5555-7e4f-8a9b-0c1d2e3f4a5b
+    UUIDPathParam:
+      name: id
+      in: path
+      required: true
+      description: UUID resource.
+      schema:
+        type: string
+        format: uuid
+        example: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+
+  schemas:
+    Meta:
+      type: object
+      properties:
+        next_cursor:
+          type: string
+          nullable: true
+          example: 01950a1b-9999-7e4f-8a9b-0c1d2e3f4a5b
+        total:
+          type: integer
+          format: int64
+          nullable: true
+          example: 42
+
+    ErrorDetail:
+      type: object
+      required: [code, message, details]
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Data permintaan tidak valid
+        details:
+          oneOf:
+            - type: object
+            - type: string
+            - type: array
+              items:
+                type: object
+          example: {}
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+
+    MessageResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            message:
+              type: string
+              example: Operasi berhasil diproses
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+          example: "+6281234567890"
+        email:
+          type: string
+          format: email
+          nullable: true
+          example: ahmad.fauzi@masjidgo.id
+        name:
+          type: string
+          example: Ahmad Fauzi
+        system_role:
+          type: string
+          enum: [jamaah, admin, system]
+          example: jamaah
+        status:
+          type: string
+          enum: [active, blocked]
+          example: active
+        email_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_lat:
+          type: number
+          format: double
+          nullable: true
+          example: -6.8915
+        last_lng:
+          type: number
+          format: double
+          nullable: true
+          example: 107.6107
+        created_at:
+          type: string
+          format: date-time
+
+    Mosque:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Masjid Salman ITB
+        slug:
+          type: string
+          example: masjid-salman-itb
+        address:
+          type: string
+          example: Jl. Ganesa No. 7, Lebak Siliwangi, Bandung
+        lat:
+          type: number
+          format: double
+          example: -6.8938
+        lng:
+          type: number
+          format: double
+          example: 107.6112
+        status:
+          type: string
+          enum: [pending, verified, suspended]
+          example: verified
+        qris_ref:
+          type: string
+          nullable: true
+          example: ID102003004005
+        cover_image_url:
+          type: string
+          nullable: true
+          example: /uploads/public/mosques/01950a1b/cover.jpg
+        created_at:
+          type: string
+          format: date-time
+        distance_meters:
+          type: number
+          format: double
+          nullable: true
+          example: 450.5
+
+    MosqueMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        member_role:
+          type: string
+          enum: [owner, treasurer, committee]
+          example: owner
+        created_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+        mosque:
+          $ref: '#/components/schemas/Mosque'
+
+    MosqueVerification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        sk_document_url:
+          type: string
+          example: private/kyc/sk_1796709477_sk-takmir.pdf
+        document_url:
+          type: string
+          nullable: true
+        document_content_type:
+          type: string
+          nullable: true
+          example: application/pdf
+        document_ext:
+          type: string
+          nullable: true
+          example: .pdf
+        dmi_number:
+          type: string
+          nullable: true
+          example: DMI-BDG-2026-001
+        status:
+          type: string
+          enum: [submitted, approved, rejected]
+          example: submitted
+        reviewed_by:
+          type: string
+          format: uuid
+          nullable: true
+        review_note:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        mosque:
+          $ref: '#/components/schemas/Mosque'
+
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Kajian Tafsir Al-Kahfi Pekan Ini
+        speaker:
+          type: string
+          example: Ustadz Adi Hidayat, Lc., M.A.
+        starts_at:
+          type: string
+          format: date-time
+          example: "2026-12-20T09:00:00Z"
+        quota:
+          type: integer
+          example: 250
+        status:
+          type: string
+          enum: [draft, published, closed]
+          example: published
+        moderation_status:
+          type: string
+          enum: [ok, flagged, removed]
+          example: ok
+        registered_count:
+          type: integer
+          example: 112
+        mosque:
+          $ref: '#/components/schemas/Mosque'
+        voucher_campaign:
+          $ref: '#/components/schemas/VoucherCampaign'
+
+    EventRegistration:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [registered, checked_in, canceled]
+          example: registered
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        qr_token:
+          type: string
+          nullable: true
+        event:
+          $ref: '#/components/schemas/Event'
+        user:
+          $ref: '#/components/schemas/User'
+
+    VoucherCampaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          example: Nasi Kotak Jumat Berkah
+        sponsor_name:
+          type: string
+          nullable: true
+          example: Komunitas Peduli Umat
+        quota_total:
+          type: integer
+          example: 100
+        quota_claimed:
+          type: integer
+          example: 45
+        claim_opens_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [scheduled, open, closed]
+          example: open
+
+    VoucherClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [claimed, redeemed, expired]
+          example: claimed
+        redeemed_by:
+          type: string
+          format: uuid
+          nullable: true
+        redeemed_at:
+          type: string
+          format: date-time
+          nullable: true
+        qr_token:
+          type: string
+          nullable: true
+        campaign:
+          $ref: '#/components/schemas/VoucherCampaign'
+
+    DynamicQRResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: 01950a1b-1111-7e4f-8a9b-0c1d2e3f4a5b.1734112980.a1b2c3d4e5f6
+        window:
+          type: integer
+          format: int64
+          example: 57803766
+        expires_in_sec:
+          type: integer
+          example: 30
+        refresh_interval:
+          type: integer
+          example: 25
+
+    DonationCampaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Renovasi Tempat Wudhu Masjid Salman
+        target_amount:
+          type: integer
+          format: int64
+          example: 50000000
+        collected_amount:
+          type: integer
+          format: int64
+          example: 12500000
+        status:
+          type: string
+          enum: [active, completed, closed]
+          example: active
+        cover_image_url:
+          type: string
+          nullable: true
+        mosque:
+          $ref: '#/components/schemas/Mosque'
+
+    PaymentTransaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        donation_id:
+          type: string
+          format: uuid
+        gateway_provider:
+          type: string
+          example: xendit
+        gateway_ref:
+          type: string
+          example: qr_01950a1b-7777
+        gross_amount:
+          type: integer
+          format: int64
+          example: 50000
+        fee_amount:
+          type: integer
+          format: int64
+          example: 350
+        net_amount:
+          type: integer
+          format: int64
+          example: 49650
+
+    Donation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaign_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        amount:
+          type: integer
+          format: int64
+          example: 50000
+        channel:
+          type: string
+          enum: [qris, ewallet]
+          example: qris
+        status:
+          type: string
+          enum: [pending, paid, failed, expired]
+          example: pending
+        idempotency_key:
+          type: string
+          example: key-1734112980000
+        created_at:
+          type: string
+          format: date-time
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        campaign:
+          $ref: '#/components/schemas/DonationCampaign'
+        transaction:
+          $ref: '#/components/schemas/PaymentTransaction'
+
+    WebhookEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          example: xendit
+        event_id:
+          type: string
+          example: evt-1734112980000
+        payload_hash:
+          type: string
+        payload:
+          type: object
+        process_status:
+          type: string
+          example: processed
+        received_at:
+          type: string
+          format: date-time
+
+    LedgerEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        direction:
+          type: string
+          enum: [in, out]
+          example: in
+        source:
+          type: string
+          enum: [tromol, donation, expense, reversal]
+          example: tromol
+        amount:
+          type: integer
+          format: int64
+          example: 1500000
+        donation_id:
+          type: string
+          format: uuid
+          nullable: true
+        reverses_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+        entry_date:
+          type: string
+          format: date
+          example: "2026-12-11"
+        note:
+          type: string
+          example: Infaq Kotak Tromol Sholat Jumat
+
+    LedgerSummary:
+      type: object
+      properties:
+        total_in:
+          type: integer
+          format: int64
+          example: 25000000
+        total_out:
+          type: integer
+          format: int64
+          example: 8500000
+        balance:
+          type: integer
+          format: int64
+          example: 16500000
+
+    DutyRoster:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mosque_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        duty:
+          type: string
+          enum: [imam, khotib, muazin]
+          example: imam
+        prayer:
+          type: string
+          enum: [subuh, dzuhur, ashar, maghrib, isya, jumat]
+          example: jumat
+        duty_date:
+          type: string
+          format: date
+          example: "2026-12-18"
+        status:
+          type: string
+          enum: [scheduled, confirmed, swapped]
+          example: scheduled
+        user:
+          $ref: '#/components/schemas/User'
+
+    DutySwap:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        roster_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+          example: pending
+        roster:
+          $ref: '#/components/schemas/DutyRoster'
+        to_user:
+          $ref: '#/components/schemas/User'
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          example: in_app
+        template:
+          type: string
+          example: kyc_approved
+        status:
+          type: string
+          enum: [queued, sent, failed]
+          example: sent
+        scheduled_at:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          example:
+            title: Pengajuan KYC Disetujui
+            message: Profil masjid Anda telah diverifikasi.
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+
+  responses:
+    BadRequest:
+      description: Permintaan tidak valid (format JSON, parameter UUID, atau header wajib salah).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: BAD_REQUEST
+              message: Format payload JSON tidak valid
+              details: {}
+    Unauthorized:
+      description: Sesi autentikasi tidak ada, tidak valid, atau sudah kedaluwarsa.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Sesi tidak valid atau telah berakhir
+              details: {}
+    Forbidden:
+      description: Pengguna tidak memiliki hak akses atau peran yang sesuai.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Anda tidak memiliki akses ke sumber daya ini
+              details: {}
+    NotFound:
+      description: Data atau sumber daya tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Data tidak ditemukan
+              details: {}
+    Conflict:
+      description: Terjadi konflik data (sudah terdaftar, kuota habis, atau duplikat).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: CONFLICT
+              message: Data sudah ada atau terjadi konflik
+              details: {}
+    ValidationError:
+      description: Validasi input gagal.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Data permintaan tidak valid
+              details: "Key: 'RegisterRequest.Email' Error:Field validation for 'Email' failed on the 'email' tag"
+
+paths:
+  # ==================== HEALTH ====================
+  /health:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Health Check API
+      description: Memeriksa status kesehatan layanan MasjidGo API. Endpoint ini berada di root (`/health`), bukan di bawah `/api/v1`.
+      servers:
+        - url: http://localhost:8080
+          description: Local Root Server
+        - url: https://api.masjidgo.example.com
+          description: Production Root Server
+      responses:
+        "200":
+          description: Server berjalan normal.
+          content:
+            application/json:
+              example:
+                data:
+                  status: ok
+                  app: MasjidGo API
+                  time: "2026-12-13T16:22:00Z"
+
+  # ==================== AUTH ====================
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrasi akun baru
+      description: Mendaftarkan pengguna baru (jamaah atau calon takmir) dan mengirimkan token verifikasi email.
+      parameters:
+        - $ref: '#/components/parameters/CaptchaTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone, email, password]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                phone:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                captcha_token:
+                  type: string
+            example:
+              name: Budi Santoso
+              phone: "+6281298765432"
+              email: budi.santoso@masjidgo.id
+              password: password123
+      responses:
+        "201":
+          description: Registrasi berhasil, token verifikasi dikirim.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Pendaftaran berhasil. Silakan verifikasi email Anda.
+                  email: budi.santoso@masjidgo.id
+                  user_id: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+                  dev_token: verif-dev-token-123
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/verify-email:
+    get:
+      tags: [Auth]
+      summary: Verifikasi email (via query parameter)
+      description: Mengaktifkan akun pengguna menggunakan token verifikasi pada query `?token=...`.
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+          example: verif-dev-token-123
+      responses:
+        "200":
+          description: Email berhasil diverifikasi dan sesi login dikembalikan.
+          content:
+            application/json:
+              example:
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  token_type: Bearer
+                  expires_in: 900
+                  user:
+                    id: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+                    name: Budi Santoso
+                    email: budi.santoso@masjidgo.id
+                    system_role: jamaah
+        "400":
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [Auth]
+      summary: Verifikasi email (via JSON body)
+      description: Mengaktifkan akun pengguna menggunakan token verifikasi pada body JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+            example:
+              token: verif-dev-token-123
+      responses:
+        "200":
+          description: Email berhasil diverifikasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Kirim ulang email verifikasi
+      parameters:
+        - $ref: '#/components/parameters/CaptchaTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                captcha_token:
+                  type: string
+            example:
+              email: budi.santoso@masjidgo.id
+      responses:
+        "200":
+          description: Email aktivasi dikirim ulang.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Email aktivasi telah dikirim ulang
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login pengguna
+      description: Autentikasi menggunakan `email` atau `phone` beserta `password`. Mengembalikan Access Token (JWT) dan Refresh Token.
+      parameters:
+        - $ref: '#/components/parameters/CaptchaTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                phone:
+                  type: string
+                password:
+                  type: string
+                captcha_token:
+                  type: string
+            example:
+              email: takmir@masjidgo.id
+              password: password123
+      responses:
+        "200":
+          description: Login berhasil.
+          content:
+            application/json:
+              example:
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  token_type: Bearer
+                  expires_in: 900
+                  user:
+                    id: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+                    phone: "+6281234567890"
+                    email: takmir@masjidgo.id
+                    name: Takmir Salman
+                    system_role: jamaah
+                    status: active
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          description: Email belum diverifikasi atau akun diblokir.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Perbarui Access Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+            example:
+              refresh_token: eyJhbGciOiJIUzI1NiIs...
+      responses:
+        "200":
+          description: Token berhasil diperbarui.
+          content:
+            application/json:
+              example:
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  token_type: Bearer
+                  expires_in: 900
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout / tutup sesi
+      description: "Merevokasi access token (via header `Authorization: Bearer ...`) dan refresh token (via body)."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+            example:
+              refresh_token: eyJhbGciOiJIUzI1NiIs...
+      responses:
+        "200":
+          description: Sesi berhasil ditutup.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Sesi berhasil ditutup
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Minta reset kata sandi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+            example:
+              email: budi.santoso@masjidgo.id
+      responses:
+        "200":
+          description: Tautan reset dikirim jika email terdaftar.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Jika email terdaftar, tautan reset kata sandi telah dikirim
+                  dev_token: reset-dev-token-456
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Atur ulang kata sandi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 6
+            example:
+              token: reset-dev-token-456
+              new_password: passwordBaru123
+      responses:
+        "200":
+          description: Kata sandi berhasil diatur ulang.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Kata sandi berhasil diatur ulang
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  # ==================== PROFIL & RIWAYAT (/me) ====================
+  /me:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Ambil profil pengguna saat ini
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Profil pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Profil & Riwayat (/me)]
+      summary: Perbarui profil pengguna
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                email:
+                  type: string
+                  format: email
+                last_lat:
+                  type: number
+                  format: double
+                last_lng:
+                  type: number
+                  format: double
+            example:
+              name: Ahmad Fauzi Ramadhan
+              last_lat: -6.8915
+              last_lng: 107.6107
+      responses:
+        "200":
+          description: Profil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /me/password:
+    put:
+      tags: [Profil & Riwayat (/me)]
+      summary: Ubah kata sandi
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_password, new_password]
+              properties:
+                old_password:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 8
+            example:
+              old_password: password123
+              new_password: passwordBaru2026
+      responses:
+        "200":
+          description: Kata sandi diperbarui.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Kata sandi berhasil diperbarui
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/mosques:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Daftar masjid yang dikelola pengguna
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar keanggotaan takmir masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MosqueMember'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/tickets:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Daftar tiket kajian saya
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar registrasi kajian milik pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventRegistration'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/vouchers:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Daftar voucher Jumat Berkah saya
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar klaim voucher milik pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VoucherClaim'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/donations:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Riwayat donasi saya
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar riwayat donasi pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Donation'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/notifications:
+    get:
+      tags: [Profil & Riwayat (/me)]
+      summary: Daftar notifikasi in-app
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daftar notifikasi dan jumlah belum dibaca.
+          content:
+            application/json:
+              example:
+                data:
+                  notifications: []
+                  unread_count: 2
+                meta:
+                  next_cursor: 01950a1b-9999-7e4f-8a9b-0c1d2e3f4a5b
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /me/notifications/{id}/read:
+    patch:
+      tags: [Profil & Riwayat (/me)]
+      summary: Tandai satu notifikasi telah dibaca
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Notifikasi ditandai telah dibaca.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Notifikasi ditandai telah dibaca
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+  /me/notifications/read-all:
+    post:
+      tags: [Profil & Riwayat (/me)]
+      summary: Tandai semua notifikasi telah dibaca
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Semua notifikasi ditandai telah dibaca.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Semua notifikasi ditandai telah dibaca
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  # ==================== PUBLIK & JAMAAH ====================
+  /prayer-times:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Jadwal waktu sholat (Standar Kemenag RI)
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+            format: double
+            default: -6.2088
+        - name: lng
+          in: query
+          schema:
+            type: number
+            format: double
+            default: 106.8456
+        - name: date
+          in: query
+          description: Format YYYY-MM-DD (default hari ini).
+          schema:
+            type: string
+            format: date
+            example: "2026-12-13"
+      responses:
+        "200":
+          description: Jadwal sholat harian.
+          content:
+            application/json:
+              example:
+                data:
+                  date: "2026-12-13"
+                  coordinates:
+                    lat: -6.2088
+                    lng: 106.8456
+                  prayer_times:
+                    imsak: "04:01"
+                    subuh: "04:11"
+                    terbit: "05:31"
+                    dhuha: "05:55"
+                    dzuhur: "11:48"
+                    ashar: "15:14"
+                    maghrib: "18:01"
+                    isya: "19:16"
+
+  /qibla:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Arah kiblat berdasarkan koordinat
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+            format: double
+            default: -6.2088
+        - name: lng
+          in: query
+          schema:
+            type: number
+            format: double
+            default: 106.8456
+      responses:
+        "200":
+          description: Derajat arah kiblat dari utara sejati.
+          content:
+            application/json:
+              example:
+                data:
+                  qibla_degree: 295.15
+                  compass: North-West
+
+  /dzikir:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Bacaan dzikir pagi / petang
+      parameters:
+        - name: slot
+          in: query
+          schema:
+            type: string
+            enum: [pagi, petang]
+            default: pagi
+      responses:
+        "200":
+          description: Daftar bacaan dzikir.
+          content:
+            application/json:
+              example:
+                data:
+                  slot: pagi
+                  items:
+                    - title: Ayat Kursi
+                      arabic: اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ
+                      translation: Allah, tidak ada tuhan selain Dia...
+                      count: 1
+
+  /feed:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Hyperlocal feed (masjid & kajian terdekat)
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+            format: double
+            default: -6.2088
+        - name: lng
+          in: query
+          schema:
+            type: number
+            format: double
+            default: 106.8456
+        - name: radius_km
+          in: query
+          schema:
+            type: number
+            format: double
+            default: 10
+      responses:
+        "200":
+          description: Daftar masjid terverifikasi dan kajian terdekat.
+          content:
+            application/json:
+              example:
+                data:
+                  nearby_mosques: []
+                  nearby_events: []
+
+  /mosques:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Direktori masjid terverifikasi
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+            format: double
+        - name: lng
+          in: query
+          schema:
+            type: number
+            format: double
+        - name: radius_km
+          in: query
+          schema:
+            type: number
+            format: double
+        - name: q
+          in: query
+          description: Kata kunci pencarian nama/alamat masjid.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Daftar masjid terverifikasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Mosque'
+    post:
+      tags: [Operasional Takmir]
+      summary: Daftarkan masjid baru (Onboarding Takmir)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, address, lat, lng]
+              properties:
+                name:
+                  type: string
+                  minLength: 3
+                  maxLength: 150
+                slug:
+                  type: string
+                  minLength: 3
+                  maxLength: 150
+                address:
+                  type: string
+                lat:
+                  type: number
+                  format: double
+                lng:
+                  type: number
+                  format: double
+                qris_ref:
+                  type: string
+                dmi_number:
+                  type: string
+                sk_document_url:
+                  type: string
+                  description: Path hasil `/upload` atau Data URI Base64.
+            example:
+              name: Masjid Al-Hikmah Bandung
+              slug: masjid-al-hikmah-bandung
+              address: Jl. Dipatiukur No. 45, Bandung
+              lat: -6.8902
+              lng: 107.6152
+      responses:
+        "201":
+          description: Masjid berhasil dibuat (status pending KYC).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mosque'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /mosques/{id}:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Detail profil masjid
+      description: Masjid berstatus `pending`/`suspended` hanya dapat dilihat oleh pengurus takmir terkait atau Admin Pusat.
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Detail masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mosque'
+        "404":
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Operasional Takmir]
+      summary: Perbarui profil masjid
+      description: Memerlukan peran `owner` atau `treasurer`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 3
+                  maxLength: 150
+                address:
+                  type: string
+                lat:
+                  type: number
+                  format: double
+                lng:
+                  type: number
+                  format: double
+                qris_ref:
+                  type: string
+            example:
+              name: Masjid Al-Hikmah Dipatiukur
+              address: Jl. Dipatiukur No. 45B, Bandung
+      responses:
+        "200":
+          description: Profil masjid diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mosque'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+
+  /mosques/{id}/ledger/summary:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Ringkasan saldo kas masjid (Publik)
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Ringkasan total pemasukan, pengeluaran, dan saldo akhir.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LedgerSummary'
+
+  /events:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Daftar kajian / event publik
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: mosque_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, closed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daftar kajian.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Event'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+
+  /events/{id}:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Detail kajian / event
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Detail kajian.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Event'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+  /events/{id}/registrations:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Daftar / RSVP kajian (Jamaah)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "201":
+          description: Pendaftaran berhasil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventRegistration'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "409":
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Publik & Jamaah]
+      summary: Batalkan pendaftaran / RSVP kajian
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Pendaftaran dibatalkan.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Pendaftaran berhasil dibatalkan
+
+  /events/{id}/rsvp:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Alias RSVP kajian (Jamaah)
+      description: Alias dari `POST /events/{id}/registrations`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "201":
+          description: Pendaftaran berhasil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventRegistration'
+
+  /registrations/{id}/qr:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Ambil token QR dinamis tiket kajian
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Token QR dinamis berjangka waktu (TOTP/HMAC).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DynamicQRResponse'
+
+  /vouchers/claim:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Klaim voucher Jumat Berkah (Flash Claim via body)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [campaign_id]
+              properties:
+                campaign_id:
+                  type: string
+                  format: uuid
+            example:
+              campaign_id: 01950a1b-5555-7e4f-8a9b-0c1d2e3f4a5b
+      responses:
+        "201":
+          description: Voucher berhasil diklaim.
+          content:
+            application/json:
+              example:
+                data:
+                  claim_id: 01950a1b-6666-7e4f-8a9b-0c1d2e3f4a5b
+                  status: claimed
+                  message: Voucher berhasil diklaim!
+        "409":
+          $ref: '#/components/responses/Conflict'
+
+  /vouchers/campaigns/{id}/claims:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Klaim voucher Jumat Berkah (via path ID)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "201":
+          description: Voucher berhasil diklaim.
+          content:
+            application/json:
+              example:
+                data:
+                  claim_id: 01950a1b-6666-7e4f-8a9b-0c1d2e3f4a5b
+                  status: claimed
+                  message: Voucher berhasil diklaim!
+        "409":
+          $ref: '#/components/responses/Conflict'
+
+  /voucher-campaigns/{id}/claim:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Alias klaim voucher Jumat Berkah
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "201":
+          description: Voucher berhasil diklaim.
+
+  /vouchers/claims/{id}/qr:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Ambil token QR dinamis voucher Jumat Berkah
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Token QR dinamis voucher.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DynamicQRResponse'
+
+  /mosques/{id}/voucher-campaigns:
+    get:
+      tags: [Publik & Jamaah]
+      summary: Daftar kampanye voucher Jumat Berkah masjid
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Daftar kampanye voucher.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VoucherCampaign'
+    post:
+      tags: [Operasional Takmir]
+      summary: Buat kampanye voucher Jumat Berkah mandiri
+      description: Memerlukan peran `owner` atau `committee`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 200
+                event_id:
+                  type: string
+                  format: uuid
+                sponsor_name:
+                  type: string
+                  maxLength: 150
+                quota_total:
+                  type: integer
+                  minimum: 0
+                claim_opens_at:
+                  type: string
+                  format: date-time
+            example:
+              title: Paket Makan Siang Jumat Berkah
+              sponsor_name: Hamba Allah
+              quota_total: 100
+              claim_opens_at: "2026-12-18T05:00:00Z"
+      responses:
+        "201":
+          description: Kampanye voucher dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VoucherCampaign'
+
+  /upload:
+    post:
+      tags: [Publik & Jamaah]
+      summary: Unggah berkas dokumen (PDF/JPG/PNG maks 5MB)
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Berkas berhasil diunggah.
+          content:
+            application/json:
+              example:
+                data:
+                  path: private/kyc/sk_1734112980_dokumen.pdf
+                  url: /uploads/private/kyc/sk_1734112980_dokumen.pdf
+                  file_name: dokumen.pdf
+        "400":
+          $ref: '#/components/responses/BadRequest'
+
+  # ==================== DONASI & WEBHOOK XENDIT ====================
+  /donation-campaigns:
+    get:
+      tags: [Donasi & Webhook Xendit]
+      summary: Daftar kampanye donasi publik
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Daftar kampanye donasi aktif dari masjid terverifikasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DonationCampaign'
+
+  /mosques/{id}/donation-campaigns:
+    get:
+      tags: [Donasi & Webhook Xendit]
+      summary: Daftar kampanye donasi milik masjid
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Daftar kampanye donasi masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DonationCampaign'
+    post:
+      tags: [Operasional Takmir]
+      summary: Buat kampanye donasi baru (JSON atau Multipart)
+      description: Masjid harus berstatus `verified`. Memerlukan peran `owner` atau `treasurer`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, target_amount]
+              properties:
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 200
+                target_amount:
+                  type: integer
+                  format: int64
+                  minimum: 1000
+            example:
+              title: Wakaf Karpet Masjid
+              target_amount: 25000000
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, target_amount]
+              properties:
+                title:
+                  type: string
+                target_amount:
+                  type: integer
+                  format: int64
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Kampanye donasi berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DonationCampaign'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+
+  /donations:
+    post:
+      tags: [Donasi & Webhook Xendit]
+      summary: Buat transaksi donasi (QRIS / E-Wallet)
+      description: Mendukung jamaah login maupun anonim (wajib CAPTCHA jika anonim). Wajib menyertakan header `Idempotency-Key`.
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/CaptchaTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [campaign_id, amount, channel]
+              properties:
+                campaign_id:
+                  type: string
+                  format: uuid
+                amount:
+                  type: integer
+                  format: int64
+                  minimum: 1000
+                channel:
+                  type: string
+                  enum: [qris, ewallet]
+                captcha_token:
+                  type: string
+            example:
+              campaign_id: 01950a1b-7777-7e4f-8a9b-0c1d2e3f4a5b
+              amount: 50000
+              channel: qris
+      responses:
+        "201":
+          description: Transaksi donasi dibuat beserta string QRIS / gateway reference.
+          content:
+            application/json:
+              example:
+                data:
+                  donation_id: 01950a1b-8888-7e4f-8a9b-0c1d2e3f4a5b
+                  amount: 50000
+                  channel: qris
+                  status: pending
+                  qr_string: "00020101021226620014ID.CO.XENDIT.WWW..."
+                  gateway_ref: qr_01950a1b-8888
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /donations/{id}:
+    get:
+      tags: [Donasi & Webhook Xendit]
+      summary: Detail status transaksi donasi
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Detail donasi dan transaksi pembayaran.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Donation'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+  /donations/by-key/{idempotency_key}:
+    get:
+      tags: [Donasi & Webhook Xendit]
+      summary: Cek status donasi berdasarkan Idempotency-Key
+      parameters:
+        - name: idempotency_key
+          in: path
+          required: true
+          schema:
+            type: string
+          example: key-1734112980000
+      responses:
+        "200":
+          description: Detail donasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Donation'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+  /donations/{id}/simulate:
+    post:
+      tags: [Donasi & Webhook Xendit]
+      summary: Simulasi pelunasan donasi (Development/Sandbox)
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Donasi disimulasikan berhasil dibayar dan masuk ke buku kas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Donation'
+
+  /webhooks/payment:
+    post:
+      tags: [Donasi & Webhook Xendit]
+      summary: Webhook callback pembayaran (Xendit / Gateway)
+      description: Menerima callback pelunasan pembayaran dengan verifikasi header `x-callback-token` dan deduplikasi idempoten.
+      security:
+        - CallbackTokenAuth: []
+      parameters:
+        - name: X-Callback-Signature
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: X-Gateway-Provider
+          in: header
+          required: false
+          schema:
+            type: string
+            example: xendit
+        - name: X-Event-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider:
+                  type: string
+                event_id:
+                  type: string
+                gateway_ref:
+                  type: string
+                status:
+                  type: string
+                gross_amount:
+                  type: integer
+                  format: int64
+                fee_amount:
+                  type: integer
+                  format: int64
+            example:
+              provider: xendit
+              event_id: evt-1734112980000
+              gateway_ref: qr_01950a1b-8888
+              status: paid
+              gross_amount: 50000
+              fee_amount: 350
+      responses:
+        "200":
+          description: Webhook diterima dan diproses (atau duplikat diabaikan).
+          content:
+            application/json:
+              example:
+                data:
+                  status: ok
+                  message: Webhook received and processing
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+
+  /webhooks/xendit:
+    post:
+      tags: [Donasi & Webhook Xendit]
+      summary: Alias webhook callback Xendit
+      description: Alias dari `POST /webhooks/payment` khusus endpoint Xendit.
+      security:
+        - CallbackTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              event: qr.payment
+              data:
+                reference_id: qr_01950a1b-8888
+                status: SUCCEEDED
+                amount: 50000
+      responses:
+        "200":
+          description: Webhook diterima.
+          content:
+            application/json:
+              example:
+                data:
+                  status: ok
+                  message: Webhook received and processing
+
+  # ==================== SCANNER TIKET & VOUCHER ====================
+  /scan/checkin:
+    post:
+      tags: [Scanner Tiket & Voucher]
+      summary: Scan QR check-in tiket kajian
+      description: Memvalidasi token QR dinamis jamaah oleh pengurus takmir aktif masjid terkait atau Admin Pusat.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+            example:
+              token: 01950a1b-1111-7e4f-8a9b-0c1d2e3f4a5b.1734112980.a1b2c3d4e5f6
+      responses:
+        "200":
+          description: Check-in berhasil.
+          content:
+            application/json:
+              example:
+                data:
+                  registration_id: 01950a1b-1111-7e4f-8a9b-0c1d2e3f4a5b
+                  event_id: 01950a1b-4444-7e4f-8a9b-0c1d2e3f4a5b
+                  user_name: Ahmad Fauzi
+                  status: checked_in
+                  message: Check-in berhasil!
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "410":
+          description: QR Code sudah kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /scan/redeem:
+    post:
+      tags: [Scanner Tiket & Voucher]
+      summary: Scan QR redeem voucher Jumat Berkah
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+            example:
+              token: 01950a1b-6666-7e4f-8a9b-0c1d2e3f4a5b.1734112980.f6e5d4c3b2a1
+      responses:
+        "200":
+          description: Voucher berhasil ditukarkan.
+          content:
+            application/json:
+              example:
+                data:
+                  claim_id: 01950a1b-6666-7e4f-8a9b-0c1d2e3f4a5b
+                  campaign_id: 01950a1b-5555-7e4f-8a9b-0c1d2e3f4a5b
+                  user_name: Ahmad Fauzi
+                  status: redeemed
+                  message: Voucher berhasil ditukarkan!
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  # ==================== OPERASIONAL TAKMIR ====================
+  /mosques/upload:
+    post:
+      tags: [Operasional Takmir]
+      summary: Unggah berkas takmir (KYC / Dokumen)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Berkas berhasil diunggah.
+
+  /mosques/{id}/cover:
+    post:
+      tags: [Operasional Takmir]
+      summary: Unggah foto sampul masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Foto sampul berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mosque'
+
+  /mosques/{id}/verification:
+    post:
+      tags: [Operasional Takmir]
+      summary: Ajukan verifikasi KYC masjid
+      description: Mendukung `application/json` (path/Base64) maupun `multipart/form-data`. Hanya `owner`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sk_document_url]
+              properties:
+                sk_document_url:
+                  type: string
+                dmi_number:
+                  type: string
+            example:
+              sk_document_url: private/kyc/sk_takmir_salman.pdf
+              dmi_number: DMI-BDG-2026-001
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                dmi_number:
+                  type: string
+      responses:
+        "201":
+          description: Pengajuan KYC dikirim.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MosqueVerification'
+    get:
+      tags: [Operasional Takmir]
+      summary: Status pengajuan KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Data verifikasi KYC masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MosqueVerification'
+
+  /mosques/{id}/verification/document:
+    get:
+      tags: [Operasional Takmir]
+      summary: Unduh dokumen SK KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Berkas dokumen KYC (PDF/Gambar).
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /mosques/{id}/members:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar pengurus takmir masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Daftar pengurus.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MosqueMember'
+    post:
+      tags: [Operasional Takmir]
+      summary: Undang pengurus takmir baru
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, member_role]
+              properties:
+                phone:
+                  type: string
+                member_role:
+                  type: string
+                  enum: [owner, treasurer, committee]
+            example:
+              phone: "+6281234567899"
+              member_role: treasurer
+      responses:
+        "201":
+          description: Pengurus ditambahkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MosqueMember'
+
+  /mosques/{id}/members/{user_id}:
+    patch:
+      tags: [Operasional Takmir]
+      summary: Ubah peran pengurus takmir
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_role]
+              properties:
+                member_role:
+                  type: string
+                  enum: [owner, treasurer, committee]
+            example:
+              member_role: committee
+      responses:
+        "200":
+          description: Peran pengurus diperbarui.
+    delete:
+      tags: [Operasional Takmir]
+      summary: Hapus pengurus takmir
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pengurus dihapus.
+
+  /mosques/{id}/events:
+    post:
+      tags: [Operasional Takmir]
+      summary: Buat kajian / event baru
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, speaker, starts_at, quota]
+              properties:
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 200
+                speaker:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                starts_at:
+                  type: string
+                  format: date-time
+                quota:
+                  type: integer
+                  minimum: 1
+                status:
+                  type: string
+                  enum: [draft, published, closed]
+            example:
+              title: Kajian Subuh Sabtu
+              speaker: Ustadz Hannan Attaki
+              starts_at: "2026-12-20T05:00:00Z"
+              quota: 300
+              status: published
+      responses:
+        "201":
+          description: Kajian berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Event'
+
+  /mosques/{id}/events/{eid}:
+    patch:
+      tags: [Operasional Takmir]
+      summary: Perbarui kajian / event
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/EventIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                speaker:
+                  type: string
+                starts_at:
+                  type: string
+                  format: date-time
+                quota:
+                  type: integer
+                status:
+                  type: string
+                  enum: [draft, published, closed]
+      responses:
+        "200":
+          description: Kajian diperbarui.
+    delete:
+      tags: [Operasional Takmir]
+      summary: Hapus / batalkan kajian
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/EventIDParam'
+      responses:
+        "200":
+          description: Kajian dihapus.
+
+  /mosques/{id}/events/{eid}/registrations:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar peserta terdaftar kajian
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/EventIDParam'
+      responses:
+        "200":
+          description: Daftar registrasi peserta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventRegistration'
+
+  /mosques/{id}/events/{eid}/voucher-campaign:
+    post:
+      tags: [Operasional Takmir]
+      summary: Buat kampanye voucher terhubung ke kajian
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/EventIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              title: Snack Kajian Subuh
+              sponsor_name: Takmir Salman
+              quota_total: 150
+              claim_opens_at: "2026-12-20T04:30:00Z"
+      responses:
+        "201":
+          description: Kampanye voucher dibuat.
+
+  /mosques/{id}/voucher-campaigns/{cid}:
+    patch:
+      tags: [Operasional Takmir]
+      summary: Perbarui kampanye voucher Jumat Berkah
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/CampaignIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                sponsor_name:
+                  type: string
+                quota_total:
+                  type: integer
+                claim_opens_at:
+                  type: string
+                  format: date-time
+                status:
+                  type: string
+                  enum: [scheduled, open, closed]
+      responses:
+        "200":
+          description: Kampanye voucher diperbarui.
+
+  /mosques/{id}/ledger/template:
+    get:
+      tags: [Operasional Takmir]
+      summary: Unduh template Excel buku kas (.xlsx)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: File Excel template buku kas.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
+  /mosques/{id}/ledger/import:
+    post:
+      tags: [Operasional Takmir]
+      summary: Impor massal buku kas dari Excel (.xlsx)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Mutasi kas berhasil diimpor.
+          content:
+            application/json:
+              example:
+                data:
+                  message: Berhasil mengimpor mutasi kas
+                  total_imported: 12
+        "422":
+          $ref: '#/components/responses/ValidationError'
+
+  /mosques/{id}/ledger:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar mutasi buku kas masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Daftar mutasi kas beserta ringkasan saldo.
+          content:
+            application/json:
+              example:
+                data:
+                  entries: []
+                  summary:
+                    total_in: 25000000
+                    total_out: 8500000
+                    balance: 16500000
+
+  /mosques/{id}/ledger/{lid}/reversal:
+    post:
+      tags: [Operasional Takmir]
+      summary: Buat jurnal pembalik (reversal) mutasi kas
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: lid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note:
+                  type: string
+                  minLength: 3
+            example:
+              note: Koreksi salah input nominal tromol Jumat
+      responses:
+        "201":
+          description: Entri reversal dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LedgerEntry'
+
+  /mosques/{id}/reports:
+    get:
+      tags: [Operasional Takmir]
+      summary: Laporan keuangan masjid (Jumat, Mingguan, Bulanan, PSAK)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: period
+          in: query
+          schema:
+            type: string
+            default: monthly
+            enum: [weekly, monthly, jumat, psak]
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: format
+          in: query
+          schema:
+            type: string
+            default: json
+      responses:
+        "200":
+          description: Laporan keuangan masjid.
+
+  /mosques/{id}/duty-rosters:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar jadwal petugas sholat (Imam, Khotib, Muazin)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daftar jadwal petugas sholat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DutyRoster'
+    put:
+      tags: [Operasional Takmir]
+      summary: Atur / simpan jadwal petugas sholat
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rosters]
+              properties:
+                rosters:
+                  type: array
+                  items:
+                    type: object
+                    required: [user_id, duty, prayer, duty_date]
+                    properties:
+                      user_id:
+                        type: string
+                        format: uuid
+                      duty:
+                        type: string
+                        enum: [imam, khotib, muazin]
+                      prayer:
+                        type: string
+                        enum: [subuh, dzuhur, ashar, maghrib, isya, jumat]
+                      duty_date:
+                        type: string
+                        format: date
+            example:
+              rosters:
+                - user_id: 01950a1b-2c3d-7e4f-8a9b-0c1d2e3f4a5b
+                  duty: imam
+                  prayer: jumat
+                  duty_date: "2026-12-18"
+      responses:
+        "200":
+          description: Jadwal petugas berhasil disimpan.
+
+  /mosques/{id}/duty-swaps:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar permohonan tukar jadwal petugas
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Daftar permohonan tukar jadwal.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DutySwap'
+
+  /duty-rosters/{id}/swaps:
+    post:
+      tags: [Operasional Takmir]
+      summary: Ajukan tukar jadwal petugas sholat
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_user_id]
+              properties:
+                to_user_id:
+                  type: string
+                  format: uuid
+            example:
+              to_user_id: 01950a1b-3333-7e4f-8a9b-0c1d2e3f4a5b
+      responses:
+        "201":
+          description: Permohonan tukar jadwal dibuat.
+
+  /duty-swaps/{id}:
+    patch:
+      tags: [Operasional Takmir]
+      summary: Setujui / tolak tukar jadwal petugas
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [approved, rejected]
+            example:
+              status: approved
+      responses:
+        "200":
+          description: Keputusan tukar jadwal diproses.
+
+  /mosques/{id}/donation-campaigns/{cid}:
+    patch:
+      tags: [Operasional Takmir]
+      summary: Perbarui kampanye donasi
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/CampaignIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                target_amount:
+                  type: integer
+                  format: int64
+                status:
+                  type: string
+                  enum: [active, completed, closed]
+            example:
+              status: completed
+      responses:
+        "200":
+          description: Kampanye donasi diperbarui.
+
+  /mosques/{id}/donation-campaigns/{cid}/cover:
+    post:
+      tags: [Operasional Takmir]
+      summary: Unggah foto sampul kampanye donasi
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - $ref: '#/components/parameters/CampaignIDParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Sampul kampanye diperbarui.
+
+  /mosques/{id}/donations:
+    get:
+      tags: [Operasional Takmir]
+      summary: Daftar donasi masuk untuk masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Daftar transaksi donasi masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Donation'
+
+  # ==================== ADMIN PUSAT ====================
+  /admin/verifications:
+    get:
+      tags: [Admin Pusat]
+      summary: Daftar antrean verifikasi KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [submitted, approved, rejected]
+      responses:
+        "200":
+          description: Daftar pengajuan KYC masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MosqueVerification'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/kyc-queue:
+    get:
+      tags: [Admin Pusat]
+      summary: Alias antrean verifikasi KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [submitted, approved, rejected]
+      responses:
+        "200":
+          description: Daftar pengajuan KYC masjid.
+
+  /admin/verifications/{id}:
+    get:
+      tags: [Admin Pusat]
+      summary: Detail pengajuan verifikasi KYC
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Detail verifikasi KYC.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MosqueVerification'
+
+  /admin/verifications/{id}/document:
+    get:
+      tags: [Admin Pusat]
+      summary: Unduh dokumen SK verifikasi KYC
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Berkas dokumen SK.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /admin/verifications/{id}/approve:
+    post:
+      tags: [Admin Pusat]
+      summary: Setujui pengajuan KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Masjid disetujui menjadi `verified`.
+
+  /admin/mosques/{id}/verify:
+    post:
+      tags: [Admin Pusat]
+      summary: Setujui verifikasi langsung berdasarkan ID masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Masjid disetujui menjadi `verified`.
+
+  /admin/verifications/{id}/reject:
+    post:
+      tags: [Admin Pusat]
+      summary: Tolak pengajuan KYC masjid
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                review_note:
+                  type: string
+            example:
+              review_note: Dokumen SK takmir tidak terbaca, mohon unggah ulang PDF yang jelas.
+      responses:
+        "200":
+          description: Pengajuan KYC ditolak.
+
+  /admin/webhooks:
+    get:
+      tags: [Admin Pusat]
+      summary: Daftar log webhook pembayaran
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: provider
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daftar log webhook.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookEvent'
+
+  /admin/webhooks/{id}/replay:
+    post:
+      tags: [Admin Pusat]
+      summary: Proses ulang (replay) webhook
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Webhook berhasil diproses ulang.
+
+  /admin/moderation/events:
+    get:
+      tags: [Admin Pusat]
+      summary: Daftar kajian untuk moderasi
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar seluruh kajian untuk moderasi.
+
+  /admin/moderation/events/{id}/flag:
+    post:
+      tags: [Admin Pusat]
+      summary: Tandai kajian (flagged)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Acara ditandai (flagged).
+
+  /admin/moderation/events/{id}/remove:
+    post:
+      tags: [Admin Pusat]
+      summary: Hapus kajian dari publik (removed)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Acara dihapus dari publik.
+
+  /admin/moderation/events/{id}/restore:
+    post:
+      tags: [Admin Pusat]
+      summary: Pulihkan kajian (ok)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      responses:
+        "200":
+          description: Acara dipulihkan.
+
+  /admin/mosques:
+    get:
+      tags: [Admin Pusat]
+      summary: Daftar seluruh masjid (Admin)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, verified, suspended]
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Daftar masjid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Mosque'
+
+  /admin/mosques/{id}/suspend:
+    post:
+      tags: [Admin Pusat]
+      summary: Bekukan masjid (suspend)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Masjid berhasil dibekukan.
+
+  /admin/mosques/{id}/unsuspend:
+    post:
+      tags: [Admin Pusat]
+      summary: Aktifkan kembali masjid (unsuspend)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MosqueIDParam'
+      responses:
+        "200":
+          description: Masjid berhasil diaktifkan kembali.
+
+  /admin/users:
+    get:
+      tags: [Admin Pusat]
+      summary: Daftar seluruh pengguna (Admin)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [jamaah, admin, system]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, blocked]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Daftar pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+
+  /admin/users/{id}/status:
+    patch:
+      tags: [Admin Pusat]
+      summary: Ubah status pengguna (active / blocked)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, blocked]
+            example:
+              status: blocked
+      responses:
+        "200":
+          description: Status pengguna berhasil diperbarui.
+
+  /admin/stats:
+    get:
+      tags: [Admin Pusat]
+      summary: Statistik platform MasjidGo
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Statistik agregat masjid, verifikasi, pengguna, kajian, dan donasi.
+          content:
+            application/json:
+              example:
+                data:
+                  mosques:
+                    total: 24
+                    verified: 18
+                    pending: 5
+                    suspended: 1
+                  verifications_pending: 5
+                  users:
+                    total: 420
+                    active: 418
+                    blocked: 2
+                  events_total: 64
+                  donations_tx_count: 155
+                  donations_gross_total: 48500000
